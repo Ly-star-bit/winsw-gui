@@ -35,7 +35,7 @@ namespace WinSW.Gui.Model
 
         /// <summary>
         /// The second line: a service's name in Windows, a program's process IDs, or whose a single
-        /// process is and what it was started with.
+        /// process is and which file it runs.
         /// </summary>
         public string Detail
         {
@@ -45,6 +45,9 @@ namespace WinSW.Gui.Model
 
         /// <summary>Every process the row is of, for the search: the second line has room for a few.</summary>
         public IReadOnlyCollection<int> ProcessIds { get; set; } = Array.Empty<int>();
+
+        /// <summary>The full path of the file a single process runs; empty when it is not known, or the row is of more than one.</summary>
+        public string File { get; set; } = string.Empty;
 
         /// <summary>The row's tooltip: each of its processes with its rates now, or a single one's command line.</summary>
         public string Processes

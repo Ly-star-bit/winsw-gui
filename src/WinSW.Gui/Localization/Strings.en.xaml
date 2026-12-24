@@ -1019,7 +1019,9 @@
     <sys:String x:Key="M.Traffic.ShowPrograms">Show other programs</sys:String>
     <sys:String x:Key="M.Traffic.ShowProgramsTip">Also lists programs that no service here started, by the name of the executable: a python.exe started by hand or by another tool, for example. Point at a row to see each of its processes.</sys:String>
     <sys:String x:Key="M.Traffic.ByProcess">List each process</sys:String>
-    <sys:String x:Key="M.Traffic.ByProcessTip">A row for each process, with its PID, the service it belongs to and the arguments it was started with, to compare with Resource Monitor one by one. With several processes called python.exe, this shows which of them has the traffic. For the live figures only: the history is kept by service and program name. A process that ends leaves the list, but its traffic stays in the chart and the sums above.</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcessTip">A row for each process, with its PID, the service it belongs to and the full path of the file it runs: for python.exe, node.exe, java.exe and the like the script they were given, for other programs the program itself. To compare with Resource Monitor one by one. Click a row to copy the path or show the file in Explorer. For the live figures only: the history is kept by service and program name. A process that ends leaves the list, but its traffic stays in the chart and the sums above.</sys:String>
+    <sys:String x:Key="M.Traffic.File">File it runs</sys:String>
+    <sys:String x:Key="M.Traffic.Directory">Working directory: {0}</sys:String>
     <sys:String x:Key="M.Traffic.ProcessHeading">Process</sys:String>
     <sys:String x:Key="M.Traffic.Program">Not a service</sys:String>
     <sys:String x:Key="M.Traffic.Unnamed">Programs that ended before they could be identified</sys:String>

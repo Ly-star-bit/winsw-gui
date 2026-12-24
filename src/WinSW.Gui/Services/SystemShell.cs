@@ -6,10 +6,10 @@ using System.Windows;
 namespace WinSW.Gui.Services
 {
     /// <summary>
-    /// The two desktop services this application asks the operating system for — opening a
-    /// link and writing to the clipboard — wrapped so a failure is a return value rather
-    /// than a crash. Both can fail for reasons outside our control: no registered browser,
-    /// or another process holding the clipboard open.
+    /// The desktop services this application asks the operating system for — opening a link,
+    /// showing a file in its folder and writing to the clipboard — wrapped so that a failure is
+    /// not a crash. Each can fail for reasons outside our control: no registered browser, or
+    /// another process holding the clipboard open.
     /// </summary>
     public static class SystemShell
     {
@@ -18,6 +18,18 @@ namespace WinSW.Gui.Services
             try
             {
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+            {
+            }
+        }
+
+        /// <summary>Opens the folder a file is in, with the file selected.</summary>
+        public static void Reveal(string path)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
             }
             catch (Exception e) when (e is Win32Exception or InvalidOperationException)
             {

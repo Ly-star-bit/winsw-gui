@@ -154,11 +154,13 @@ Across the pages:
   the others show the average rate, the peak and the amount over that time. *Show other
   programs* lists what no service started as well, by the name of the executable, with the
   process IDs under it. *List each process*, in the live figures, has a row for every process
-  instead, with its PID, the service it belongs to and the arguments it was started with: with
+  instead, with its PID, the service it belongs to and the full path of the file it runs, which
+  for Python, Node, Java and other interpreters is the script and not the interpreter: with
   eight processes called `python.exe`, that is how to find the one Resource Monitor shows.
-  Searching for a PID finds the row it is in either way. Click a row to see it alone in the
-  chart, a column heading to sort by it and again to reverse the order. Windows keeps no such
-  figures, so they are counted from the kernel's own network events, which has consequences:
+  Select one to copy the path or show the file in Explorer. Searching for a PID finds the row
+  it is in either way. Click a row to see it alone in the chart, a column heading to sort by it
+  and again to reverse the order. Windows keeps no such figures, so they are counted from the
+  kernel's own network events, which has consequences:
     - Reading them takes administrator rights (or membership of *Performance Log Users*);
       without them the page offers to restart the console as administrator. The history can be
       looked at without them.
@@ -179,6 +181,11 @@ Across the pages:
     - The history is kept by name, so single processes are in the live figures only. One that
       has ended leaves the list; its traffic stays in the sums of its service or program.
       Passwords and tokens that can be recognised in the arguments are masked.
+    - A script given by a relative path is looked for in the process's working directory, and
+      `python -m` and `uvicorn main:app` by the module's name there. A worker started by
+      Python's `multiprocessing` goes by its parent's script. Where no file is found —
+      `python -c`, a module installed with pip, a directory that may not be read — the row has
+      the arguments and the directory instead.
     - Some traffic cannot be put down to a service and is listed among the other programs: what
       Windows carries itself for programs built on HTTP.sys (.NET's `HttpListener`) and for
       file shares, under *System*, and that of a child process that started and ended within a

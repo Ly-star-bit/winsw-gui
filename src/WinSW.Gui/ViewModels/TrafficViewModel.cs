@@ -46,7 +46,7 @@ namespace WinSW.Gui.ViewModels
         private readonly DispatcherTimer timer = new() { Interval = PollInterval };
         private readonly TrafficLedger ledger = new();
         private readonly TrafficHistory history;
-        private readonly ProcessCommandLines commandLines;
+        private readonly ProcessPrograms programs;
         private readonly RecentTraffic recent = new();
         private readonly Dictionary<TrafficKey, TrafficItem> rows = new();
 
@@ -120,15 +120,15 @@ namespace WinSW.Gui.ViewModels
         private double chartReceiveRate;
 
         public TrafficViewModel()
-            : this(AppSettings.Current, new TrafficHistory(TrafficHistory.DefaultFolder), new ProcessCommandLines())
+            : this(AppSettings.Current, new TrafficHistory(TrafficHistory.DefaultFolder), new ProcessPrograms())
         {
         }
 
-        internal TrafficViewModel(AppSettings settings, TrafficHistory history, ProcessCommandLines commandLines)
+        internal TrafficViewModel(AppSettings settings, TrafficHistory history, ProcessPrograms programs)
         {
             this.settings = settings;
             this.history = history;
-            this.commandLines = commandLines;
+            this.programs = programs;
             this.stopped = settings.TrafficRecording == false;
             this.includeLocal = settings.TrafficLocal;
             this.showPrograms = settings.TrafficPrograms;
@@ -143,6 +143,7 @@ namespace WinSW.Gui.ViewModels
             this.RangeCommand = new RelayCommand(wanted => this.ShowRange(Enum.Parse<TrafficRange>((string)wanted!)));
             this.CustomCommand = new RelayCommand(this.ShowCustom);
             this.ShowAllCommand = new RelayCommand(() => this.SelectedRow = null);
+            this.RevealCommand = new RelayCommand(() => SystemShell.Reveal(this.SelectedFile));
 
             Localizer.Changed += this.RaiseTexts;
         }
@@ -173,6 +174,9 @@ namespace WinSW.Gui.ViewModels
 
         /// <summary>Goes back from the chart of one row to that of all of them.</summary>
         public RelayCommand ShowAllCommand { get; }
+
+        /// <summary>Shows <see cref="SelectedFile"/> in its folder.</summary>
+        public RelayCommand RevealCommand { get; }
 
         public bool IsCounting => this.trace != null;
 
@@ -246,6 +250,9 @@ namespace WinSW.Gui.ViewModels
         }
 
         public bool HasSelection => this.selected != null;
+
+        /// <summary>The file the selected process runs, written out over the chart; empty when it is not known, or no single process is selected.</summary>
+        public string SelectedFile => this.SelectedRow?.File ?? string.Empty;
 
         /// <summary>List the programs that are no service's as well, and count them in.</summary>
         public bool ShowPrograms
@@ -711,7 +718,7 @@ namespace WinSW.Gui.ViewModels
                 {
                     // Whether or not they are listed now, so that they are there once they are.
                     int[] processes = this.ledger.Processes.Select(process => process.ProcessId).ToArray();
-                    await Task.Run(() => this.commandLines.Update(processes, taken.StartedAtOf)).ConfigureAwait(true);
+                    await Task.Run(() => this.programs.Update(processes, taken.ProcessOf)).ConfigureAwait(true);
                 }
 
                 await this.ShowLatestAsync().ConfigureAwait(true);
@@ -868,14 +875,14 @@ namespace WinSW.Gui.ViewModels
                     this.rows.Add(key, row);
                 }
 
-                row.DisplayName = name;
                 if (this.ledger.ProcessOf(key) is { } single)
                 {
-                    this.Describe(row, single, single.Key.IsService ? services.GetValueOrDefault(single.Key, single.Key.Name) : Localizer.Get("M.Traffic.Program"));
+                    this.Describe(row, name, single, single.Key.IsService ? services.GetValueOrDefault(single.Key, single.Key.Name) : Localizer.Get("M.Traffic.Program"));
                 }
                 else
                 {
                     var own = processes[key].OrderBy(process => process.ProcessId).ToList();
+                    row.DisplayName = name;
                     row.IsRunning = key.IsService ? this.running.Contains(key.Name) : own.Count > 0 && this.IsCounting;
                     row.Detail = key.IsService ? key.Name : ProgramDetail(own);
                     row.ProcessIds = own.ConvertAll(process => process.ProcessId);
@@ -901,17 +908,28 @@ namespace WinSW.Gui.ViewModels
 
         private bool IsListed(TrafficKey key) => key.IsService || this.showPrograms;
 
-        /// <summary>The second line and the tooltip of a single process: whose it is, and what it was started with.</summary>
-        private void Describe(TrafficItem row, ProcessTraffic process, string owner)
+        /// <summary>
+        /// The texts of a single process: whose it is, and which file it runs. The script's name is
+        /// in the first line as well, the end of a long path being the part that is cut off.
+        /// </summary>
+        private void Describe(TrafficItem row, string name, ProcessTraffic process, string owner)
         {
-            string line = this.commandLines.TextOf(process.ProcessId);
-            string arguments = ProcessCommandLines.ArgumentsOf(line, process.Name);
+            var program = this.programs.Of(process.ProcessId);
+            string directory = program.Directory.Length > 0 ? Localizer.Format("M.Traffic.Directory", program.Directory) : string.Empty;
 
+            row.DisplayName = IsScript(program, process) ? name + " · " + program.FileName : name;
+            row.File = program.File;
             row.IsRunning = this.IsCounting;
-            row.Detail = arguments.Length > 0 ? owner + " · " + arguments : owner;
+            row.Detail = Join(" · ", owner, (program.File + " " + program.Arguments).Trim(), program.File.Length == 0 ? directory : string.Empty);
             row.ProcessIds = new[] { process.ProcessId };
-            row.Processes = string.Join(Environment.NewLine, new[] { row.DisplayName, owner, line }.Where(text => text.Length > 0));
+            row.Processes = Join(Environment.NewLine, row.DisplayName, owner, program.File, program.CommandLine, directory);
+
+            static string Join(string between, params string[] parts) => string.Join(between, parts.Where(part => part.Length > 0));
         }
+
+        /// <summary>The file is one the process was given to run, and not its executable.</summary>
+        private static bool IsScript(RunningProgram program, ProcessTraffic process) =>
+            program.File.Length > 0 && !program.FileName.Equals(process.Name, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>A program's second line: that it is no service's, and which processes it is.</summary>
         private static string ProgramDetail(List<ProcessTraffic> processes)
@@ -933,11 +951,14 @@ namespace WinSW.Gui.ViewModels
 
             const int Most = 12;
             var lines = processes
-                .Select(process => (process.ProcessId, process.Name, Latest: process.Latest.Shown(this.includeLocal)))
+                .Select(process => (process.ProcessId, Name: NameOf(process), Latest: process.Latest.Shown(this.includeLocal)))
                 .OrderByDescending(process => process.Latest.Total)
                 .Take(Most)
                 .Select(process => Localizer.Format("M.Traffic.Process", process.Name, process.ProcessId, TrafficText.Rate(process.Latest.Received / seconds), TrafficText.Rate(process.Latest.Sent / seconds)));
             return row.DisplayName + Environment.NewLine + string.Join(Environment.NewLine, lines) + (processes.Count > Most ? Environment.NewLine + "…" : string.Empty);
+
+            string NameOf(ProcessTraffic process) =>
+                this.programs.Of(process.ProcessId) is var program && IsScript(program, process) ? process.Name + " " + program.File : process.Name;
         }
 
         /// <summary>The chart, and the figures over it, of the row selected or of every row in the list.</summary>
@@ -959,6 +980,7 @@ namespace WinSW.Gui.ViewModels
             this.chartReceiveRate = seconds > 0 ? measured.Received / seconds : 0;
 
             this.Raise(nameof(this.ChartTitle));
+            this.Raise(nameof(this.SelectedFile));
             this.Raise(nameof(this.ChartSendRateText));
             this.Raise(nameof(this.ChartReceiveRateText));
             this.Raise(nameof(this.ChartSentText));

@@ -325,7 +325,23 @@
                             <StackPanel VerticalAlignment="Top">
                                 <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Text="{Binding ChartTitle}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Margin="0,2,0,0" Style="{StaticResource FieldHint}" Text="{DynamicResource M.Traffic.SelectHint}" TextWrapping="Wrap" Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVisibility}}" />
-                                <Button Margin="0,6,0,0" Padding="10,4" HorizontalAlignment="Left" Command="{Binding ShowAllCommand}" Content="{DynamicResource M.Traffic.ShowAll}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}" />
+                                <!-- A text box, so that the path can be copied. -->
+                                <TextBox
+                                    Margin="0,2,0,0"
+                                    Padding="0"
+                                    AutomationProperties.Name="{DynamicResource M.Traffic.File}"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    FontFamily="{DynamicResource MonoFont}"
+                                    FontSize="12"
+                                    IsReadOnly="True"
+                                    Text="{Binding SelectedFile, Mode=OneWay}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{Binding SelectedFile, Converter={StaticResource StringToVisibility}}" />
+                                <WrapPanel>
+                                    <Button Margin="0,6,8,0" Padding="10,4" Command="{Binding ShowAllCommand}" Content="{DynamicResource M.Traffic.ShowAll}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Margin="0,6,0,0" Padding="10,4" Command="{Binding RevealCommand}" Content="{DynamicResource S.Reveal}" Visibility="{Binding SelectedFile, Converter={StaticResource StringToVisibility}}" />
+                                </WrapPanel>
                             </StackPanel>
                         </DockPanel>
                         <Grid Height="190" Margin="0,10,0,0">

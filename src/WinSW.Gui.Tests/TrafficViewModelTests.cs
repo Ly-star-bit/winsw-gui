@@ -32,7 +32,12 @@ namespace WinSW.Gui.Tests
         };
 
         private readonly string directory = Path.Combine(Path.GetTempPath(), "winsw-traffic-" + Guid.NewGuid().ToString("N"));
-        private readonly ProcessCommandLines commandLines = new(processId => $@"C:\Python39\python.exe D:\apps\{processId}.py");
+        private readonly ProcessPrograms programs = new(new ProcessPrograms.Source(
+            processId => processId == Second ? "python -m http.server" : $@"C:\Python39\python.exe D:\apps\{processId}\main.py --all",
+            processId => @"C:\bin\" + Machine[processId],
+            _ => @"D:\web",
+            (_, path) => path.EndsWith("main.py", StringComparison.Ordinal) ? path : null));
+
         private readonly TrafficViewModel page;
         private DateTime at = new(2026, 12, 24, 5, 40, 0, DateTimeKind.Utc);
 
@@ -66,18 +71,28 @@ namespace WinSW.Gui.Tests
             Assert.Equal(56_000, row.Received);
         }
 
-        /// <summary>Resource Monitor gives a number; whose it is and what it runs is what is wanted of it here.</summary>
+        /// <summary>Resource Monitor gives a number; whose it is and which file it runs is what is wanted of it here.</summary>
         [Fact]
-        public void AProcessSaysWhoseItIsAndWhatItRuns()
+        public void AProcessSaysWhoseItIsAndWhichFileItRuns()
         {
-            this.commandLines.Update(new[] { Exports, First }, _ => null);
+            this.programs.Update(Machine.Keys, processId => Machine.TryGetValue(processId, out var name) ? new ProcessRecord(processId, 0, name, null, default, 0, 0) : null);
             this.page.ByProcess = true;
-            this.Read(Machine, (Exports, 1, 1), (First, 1, 1), (Second, 1, 1));
+            this.Read(Machine, (Exports, 1, 1), (First, 1, 1), (Second, 1, 1), (1376, 1, 1));
 
-            Assert.Equal(@"EXPORTS · D:\apps\6124.py", this.Row("python.exe (6124)").Detail);
-            Assert.EndsWith(@" · D:\apps\15772.py", this.Row("python.exe (15772)").Detail);
-            Assert.DoesNotContain("·", this.Row("python.exe (18780)").Detail);
-            Assert.Contains(@"C:\Python39\python.exe D:\apps\6124.py", this.Row("python.exe (6124)").Processes);
+            var row = this.Row("python.exe (6124) · main.py");
+            Assert.Equal(@"EXPORTS · D:\apps\6124\main.py --all", row.Detail);
+            Assert.Equal(@"D:\apps\6124\main.py", row.File);
+            Assert.Contains(@"C:\Python39\python.exe D:\apps\6124\main.py --all", row.Processes);
+
+            Assert.EndsWith(@" · D:\apps\15772\main.py --all", this.Row("python.exe (15772) · main.py").Detail);
+            Assert.Contains(" · -m http.server · ", this.Row("python.exe (18780)").Detail);
+            Assert.EndsWith(@" · C:\bin\mongod.exe D:\apps\1376\main.py --all", this.Row("mongod.exe (1376)").Detail);
+
+            this.page.SelectedRow = row;
+            Assert.Equal(@"D:\apps\6124\main.py", this.page.SelectedFile);
+
+            this.page.ByProcess = false;
+            Assert.Equal(string.Empty, this.page.SelectedFile);
         }
 
         [Fact]
@@ -186,7 +201,7 @@ namespace WinSW.Gui.Tests
 
         private TrafficViewModel Open()
         {
-            var opened = new TrafficViewModel(AppSettings.Load(Path.Combine(this.directory, "settings.json")), new TrafficHistory(Path.Combine(this.directory, "traffic")), this.commandLines);
+            var opened = new TrafficViewModel(AppSettings.Load(Path.Combine(this.directory, "settings.json")), new TrafficHistory(Path.Combine(this.directory, "traffic")), this.programs);
             opened.Services.Add(new ServiceEntry("exports", "EXPORTS", "C:/svc/WinSW.exe", null));
             opened.Services.Add(new ServiceEntry("idle", "Idle", "C:/svc/WinSW.exe", null));
             return opened;

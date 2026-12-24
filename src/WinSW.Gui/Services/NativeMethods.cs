@@ -615,6 +615,92 @@ namespace WinSW.Gui.Services
             }
         }
 
+        private const int PROCESS_VM_READ = 0x0010;
+
+        private const int ProcessBasicInformation = 0;
+
+        /// <summary>Where the process's environment block has the address of its parameters, in 64-bit Windows.</summary>
+        private const int PebProcessParameters = 0x20;
+
+        /// <summary>Where those have its working directory, a <see cref="UNICODE_STRING"/>.</summary>
+        private const int ParametersCurrentDirectory = 0x38;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_BASIC_INFORMATION
+        {
+            public IntPtr ExitStatus;
+            public IntPtr PebBaseAddress;
+            public IntPtr AffinityMask;
+            public IntPtr BasePriority;
+            public IntPtr UniqueProcessId;
+            public IntPtr InheritedFromUniqueProcessId;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ReadProcessMemory(IntPtr process, IntPtr address, [Out] byte[] buffer, nint size, out nint read);
+
+        /// <summary>
+        /// A process's working directory, or null when it cannot be read.
+        /// </summary>
+        /// <remarks>
+        /// No call returns it; it is in the process's own memory, at places that have been the same
+        /// in every 64-bit Windows. Reading there takes more than limited query rights, and is
+        /// watched by security software where the process holds credentials: not for a round of all
+        /// processes.
+        /// </remarks>
+        internal static string? DirectoryOf(int processId)
+        {
+            if (!Environment.Is64BitProcess)
+            {
+                return null;
+            }
+
+            IntPtr process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, false, processId);
+            if (process == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            int size = Marshal.SizeOf<PROCESS_BASIC_INFORMATION>();
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (NtQueryInformationProcess(process, ProcessBasicInformation, buffer, size, out _) < 0)
+                {
+                    return null;
+                }
+
+                var block = Marshal.PtrToStructure<PROCESS_BASIC_INFORMATION>(buffer).PebBaseAddress;
+                if (Read(block + PebProcessParameters, IntPtr.Size) is not { } parameters
+                    || Read((IntPtr)BitConverter.ToInt64(parameters) + ParametersCurrentDirectory, Marshal.SizeOf<UNICODE_STRING>()) is not { } text)
+                {
+                    return null;
+                }
+
+                var path = MemoryMarshal.Read<UNICODE_STRING>(text);
+                if (Read(path.Buffer, path.Length) is not { } characters)
+                {
+                    return null;
+                }
+
+                // It ends in a backslash, which only a drive's root needs.
+                string directory = System.Text.Encoding.Unicode.GetString(characters);
+                return directory.Length > 3 ? directory.TrimEnd('\\') : directory;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+                CloseHandle(process);
+            }
+
+            byte[]? Read(IntPtr address, int length)
+            {
+                var bytes = new byte[length];
+                return ReadProcessMemory(process, address, bytes, length, out nint read) && read == length ? bytes : null;
+            }
+        }
+
         /// <summary>Any process may take the foreground next; see <see cref="AllowSetForegroundWindow"/>.</summary>
         internal const int ASFW_ANY = -1;
 

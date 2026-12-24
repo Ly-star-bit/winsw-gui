@@ -1008,7 +1008,9 @@
     <sys:String x:Key="M.Traffic.ShowPrograms">显示其他程序</sys:String>
     <sys:String x:Key="M.Traffic.ShowProgramsTip">把不是由这里的服务启动的程序也列出来，按程序文件名合并，例如手动运行或由其他工具启动的 python.exe。鼠标停在某一行上，可以看到它的每个进程。</sys:String>
     <sys:String x:Key="M.Traffic.ByProcess">按进程显示</sys:String>
-    <sys:String x:Key="M.Traffic.ByProcessTip">每个进程单独一行，写明 PID、属于哪个服务，以及启动时带的参数，可以和资源监视器逐个对照。同名的 python.exe 有好几个时，用它找出是哪一个在收发。只用于“实时”：历史只按服务和程序名保存。进程结束后，它的行会消失，但流量仍计在上面的图表和合计里。</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcessTip">每个进程单独一行，写明 PID、属于哪个服务，以及正在运行的文件的完整路径：python.exe、node.exe、java.exe 这类显示它运行的脚本，其他程序显示程序文件本身。可以和资源监视器逐个对照。点击某一行，可以复制这个路径，或在资源管理器中找到它。只用于“实时”：历史只按服务和程序名保存。进程结束后，它的行会消失，但流量仍计在上面的图表和合计里。</sys:String>
+    <sys:String x:Key="M.Traffic.File">正在运行的文件</sys:String>
+    <sys:String x:Key="M.Traffic.Directory">工作目录：{0}</sys:String>
     <sys:String x:Key="M.Traffic.ProcessHeading">进程</sys:String>
     <sys:String x:Key="M.Traffic.Program">其他程序</sys:String>
     <sys:String x:Key="M.Traffic.Unnamed">没来得及识别就已退出的程序</sys:String>
