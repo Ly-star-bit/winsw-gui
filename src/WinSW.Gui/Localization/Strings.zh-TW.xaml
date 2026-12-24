@@ -1007,6 +1007,9 @@
     <sys:String x:Key="M.Traffic.Receive">接收</sys:String>
     <sys:String x:Key="M.Traffic.ShowPrograms">顯示其他程式</sys:String>
     <sys:String x:Key="M.Traffic.ShowProgramsTip">把不是由這裡的服務啟動的程式也列出來，依程式檔名合併，例如手動執行或由其他工具啟動的 python.exe。滑鼠停在某一列上，可以看到它的每個處理程序。</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcess">依處理程序顯示</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcessTip">每個處理程序單獨一列，寫明 PID、屬於哪個服務，以及啟動時帶的參數，可以和資源監視器逐個對照。同名的 python.exe 有好幾個時，用它找出是哪一個在收發。只用於「即時」：歷史只依服務和程式名稱儲存。處理程序結束後，它的那一列會消失，但流量仍計在上面的圖表和合計裡。</sys:String>
+    <sys:String x:Key="M.Traffic.ProcessHeading">處理程序</sys:String>
     <sys:String x:Key="M.Traffic.Program">其他程式</sys:String>
     <sys:String x:Key="M.Traffic.Unnamed">來不及識別就已結束的程式</sys:String>
     <sys:String x:Key="M.Traffic.Process">{0}（PID {1}）：接收 {2}，傳送 {3}</sys:String>

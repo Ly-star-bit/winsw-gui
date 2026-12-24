@@ -14,20 +14,29 @@ namespace WinSW.Gui.Services
     /// </summary>
     /// <param name="IsService">A service's; a program's otherwise.</param>
     /// <param name="Name">Empty for programs that had ended before their name was known.</param>
-    public readonly record struct TrafficKey(bool IsService, string Name)
+    /// <param name="ProcessId">
+    /// One process by itself, whose executable <paramref name="Name"/> then is; null for all of the
+    /// service's or the program's. The history knows only the latter.
+    /// </param>
+    public readonly record struct TrafficKey(bool IsService, string Name, int? ProcessId = null)
     {
         public static TrafficKey Service(string name) => new(true, name);
 
         public static TrafficKey Program(string name) => new(false, name);
 
         public bool Equals(TrafficKey other) =>
-            this.IsService == other.IsService && string.Equals(this.Name, other.Name, StringComparison.OrdinalIgnoreCase);
+            this.IsService == other.IsService && this.ProcessId == other.ProcessId && string.Equals(this.Name, other.Name, StringComparison.OrdinalIgnoreCase);
 
-        public override int GetHashCode() => HashCode.Combine(this.IsService, StringComparer.OrdinalIgnoreCase.GetHashCode(this.Name));
+        public override int GetHashCode() => HashCode.Combine(this.IsService, this.ProcessId, StringComparer.OrdinalIgnoreCase.GetHashCode(this.Name));
     }
 
     /// <summary>A process that is running and has sent or received something since counting began.</summary>
-    public readonly record struct ProcessTraffic(int ProcessId, string Name, TrafficKey Key, TrafficCount Total, TrafficCount Latest);
+    /// <param name="Key">The service or the program it is part of.</param>
+    public readonly record struct ProcessTraffic(int ProcessId, string Name, TrafficKey Key, TrafficCount Total, TrafficCount Latest)
+    {
+        /// <summary>The process by itself.</summary>
+        public TrafficKey OwnKey => new(this.Key.IsService, this.Name, this.ProcessId);
+    }
 
     /// <summary>
     /// Puts what processes sent and received down to the services they belong to, or else to the
@@ -82,9 +91,33 @@ namespace WinSW.Gui.Services
             }
         }
 
-        public TrafficCount TotalOf(TrafficKey key) => this.totals.GetValueOrDefault(key);
+        public TrafficCount TotalOf(TrafficKey key) =>
+            key.ProcessId is null ? this.totals.GetValueOrDefault(key) : this.ProcessOf(key)?.Total ?? default;
 
-        public TrafficCount LatestOf(TrafficKey key) => this.latest.GetValueOrDefault(key);
+        public TrafficCount LatestOf(TrafficKey key) =>
+            key.ProcessId is null ? this.latest.GetValueOrDefault(key) : this.ProcessOf(key)?.Latest ?? default;
+
+        /// <summary>The process a key is of; null when it has ended, or the key is of no single one.</summary>
+        public ProcessTraffic? ProcessOf(TrafficKey key) =>
+            key.ProcessId is { } id && this.processes.TryGetValue(id, out var process) && process.OwnKey == key ? process : null;
+
+        /// <summary>
+        /// <see cref="Latest"/>, and beside it the same bytes once more process by process. Whoever
+        /// adds these up has to pick the one kind of key or the other.
+        /// </summary>
+        public IReadOnlyDictionary<TrafficKey, TrafficCount> LatestWithProcesses()
+        {
+            var both = new Dictionary<TrafficKey, TrafficCount>(this.latest);
+            foreach (var process in this.processes.Values)
+            {
+                if (process.Latest != default)
+                {
+                    both.Add(process.OwnKey, process.Latest);
+                }
+            }
+
+            return both;
+        }
 
         /// <summary>Takes in one reading.</summary>
         /// <param name="counts">What each process sent and received since the reading before.</param>

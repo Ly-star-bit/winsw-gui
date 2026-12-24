@@ -39,11 +39,13 @@ namespace WinSW.Gui.Tests
             settings.ServiceGroups["Api"] = "web";
             Assert.True(settings.TrafficLocal);
             settings.TrafficLocal = false;
+            settings.TrafficProcesses = true;
             settings.Save();
 
             var read = AppSettings.Load(this.SettingsPath);
 
             Assert.False(read.TrafficLocal);
+            Assert.True(read.TrafficProcesses);
             Assert.Equal("zh-CN", read.Language);
             Assert.Equal(45, read.AutoRescanSeconds);
             Assert.True(read.MinimizeToTray);

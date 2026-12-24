@@ -159,6 +159,9 @@ namespace WinSW.Gui.Services
         /// <summary>The Traffic page lists programs that are no service's as well.</summary>
         public bool TrafficPrograms { get; set; } = true;
 
+        /// <summary>The Traffic page's live figures are a row for each process rather than for each service and program.</summary>
+        public bool TrafficProcesses { get; set; }
+
         /// <summary>
         /// The Traffic page counts what programs on this machine send each other. On unless turned
         /// off: Resource Monitor counts it, and a program with no other traffic is otherwise not

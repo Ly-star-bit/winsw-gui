@@ -1,0 +1,207 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using WinSW.Gui.Model;
+using WinSW.Gui.Services;
+using WinSW.Gui.ViewModels;
+using Xunit;
+
+namespace WinSW.Gui.Tests
+{
+    /// <summary>
+    /// What the Traffic page lists of a reading, with a service that runs one python.exe on a
+    /// machine that runs others. The settings and the history are the test's own.
+    /// </summary>
+    public sealed class TrafficViewModelTests : IDisposable
+    {
+        private const int Wrapper = 100;
+        private const int Exports = 6124;
+        private const int First = 15772;
+        private const int Second = 18780;
+
+        private static readonly Dictionary<int, string> Machine = new()
+        {
+            [Wrapper] = "WinSW.exe",
+            [Exports] = "python.exe",
+            [First] = "python.exe",
+            [Second] = "python.exe",
+            [1376] = "mongod.exe",
+        };
+
+        private readonly string directory = Path.Combine(Path.GetTempPath(), "winsw-traffic-" + Guid.NewGuid().ToString("N"));
+        private readonly ProcessCommandLines commandLines = new(processId => $@"C:\Python39\python.exe D:\apps\{processId}.py");
+        private readonly TrafficViewModel page;
+        private DateTime at = new(2026, 12, 24, 5, 40, 0, DateTimeKind.Utc);
+
+        public TrafficViewModelTests()
+        {
+            Directory.CreateDirectory(this.directory);
+            this.page = this.Open();
+        }
+
+        public void Dispose()
+        {
+            this.page.Dispose();
+            Directory.Delete(this.directory, recursive: true);
+        }
+
+        [Fact]
+        public void ProcessesOfOneNameAreOneRowUntilTheyAreListedOneByOne()
+        {
+            this.Read(Machine, (Exports, 208_000, 2_000), (First, 50, 56_000), (Second, 68, 54_000), (1376, 2_000, 200));
+
+            Assert.Equal(new[] { "EXPORTS", "python.exe", "mongod.exe", "Idle" }, this.Names);
+            Assert.Equal(110_000, this.Row("python.exe").Received);
+
+            this.page.ByProcess = true;
+
+            Assert.Equal(new[] { "python.exe (6124)", "python.exe (15772)", "python.exe (18780)", "mongod.exe (1376)" }, this.Names);
+
+            var row = this.Row("python.exe (15772)");
+            Assert.Equal(28_000, row.ReceiveRate);
+            Assert.Equal(25, row.SendRate);
+            Assert.Equal(56_000, row.Received);
+        }
+
+        /// <summary>Resource Monitor gives a number; whose it is and what it runs is what is wanted of it here.</summary>
+        [Fact]
+        public void AProcessSaysWhoseItIsAndWhatItRuns()
+        {
+            this.commandLines.Update(new[] { Exports, First }, _ => null);
+            this.page.ByProcess = true;
+            this.Read(Machine, (Exports, 1, 1), (First, 1, 1), (Second, 1, 1));
+
+            Assert.Equal(@"EXPORTS · D:\apps\6124.py", this.Row("python.exe (6124)").Detail);
+            Assert.EndsWith(@" · D:\apps\15772.py", this.Row("python.exe (15772)").Detail);
+            Assert.DoesNotContain("·", this.Row("python.exe (18780)").Detail);
+            Assert.Contains(@"C:\Python39\python.exe D:\apps\6124.py", this.Row("python.exe (6124)").Processes);
+        }
+
+        [Fact]
+        public void AnyProcessIdFindsItsRowEitherWay()
+        {
+            this.Read(Machine, (Exports, 1, 1), (First, 1, 1), (Second, 1, 1));
+
+            this.page.Filter = "6124";
+            Assert.Equal(new[] { "EXPORTS" }, this.Names);
+
+            this.page.Filter = "18780";
+            Assert.Equal(new[] { "python.exe" }, this.Names);
+
+            this.page.ByProcess = true;
+            Assert.Equal(new[] { "python.exe (18780)" }, this.Names);
+        }
+
+        [Fact]
+        public void OnlyTheServicesProcessesAreListedWithoutTheOtherPrograms()
+        {
+            this.page.ByProcess = true;
+            this.page.ShowPrograms = false;
+            this.Read(Machine, (Wrapper, 5, 5), (Exports, 1, 1), (First, 1, 1));
+
+            Assert.Equal(new[] { "WinSW.exe (100)", "python.exe (6124)" }, this.Names);
+        }
+
+        [Fact]
+        public void TheChartIsOfTheProcessSelected()
+        {
+            this.page.ByProcess = true;
+            this.Read(Machine, (Exports, 0, 2_000), (First, 0, 56_000));
+            this.Read(Machine, (Exports, 0, 4_000), (First, 0, 20_000));
+
+            this.page.SelectedRow = this.Row("python.exe (15772)");
+
+            Assert.Equal("python.exe (15772)", this.page.ChartTitle);
+            Assert.Equal(new[] { 28_000.0, 10_000 }, this.page.Chart!.Points.Select(point => point.ReceiveRate));
+
+            this.page.SelectedRow = null;
+            Assert.Equal(new[] { 29_000.0, 12_000 }, this.page.Chart!.Points.Select(point => point.ReceiveRate));
+        }
+
+        /// <summary>It leaves the list, and what it received stays in the chart of everything.</summary>
+        [Fact]
+        public void AProcessThatEndsIsNoLongerSelected()
+        {
+            this.page.ByProcess = true;
+            this.Read(Machine, (Exports, 0, 2_000), (First, 0, 56_000));
+            this.page.SelectedRow = this.Row("python.exe (15772)");
+
+            this.Read(Machine.Where(process => process.Key != First).ToDictionary(process => process.Key, process => process.Value), (Exports, 0, 4_000));
+
+            Assert.False(this.page.HasSelection);
+            Assert.Equal(new[] { "python.exe (6124)" }, this.Names);
+            Assert.Equal(new[] { 29_000.0, 2_000 }, this.page.Chart!.Points.Select(point => point.ReceiveRate));
+        }
+
+        [Fact]
+        public void ARowOfTheOtherKindDoesNotStaySelected()
+        {
+            this.Read(Machine, (First, 1, 1), (Second, 1, 1));
+            this.page.SelectedRow = this.Row("python.exe");
+
+            this.page.ByProcess = true;
+            Assert.False(this.page.HasSelection);
+            Assert.Equal(2, this.Names.Count());
+
+            this.page.SelectedRow = this.Row("python.exe (15772)");
+            this.page.ByProcess = false;
+            Assert.False(this.page.HasSelection);
+            Assert.Equal(new[] { "python.exe", "EXPORTS", "Idle" }, this.Names);
+        }
+
+        /// <summary>The history has no processes to show, and the live figures have them again afterwards.</summary>
+        [Fact]
+        public async Task TheOtherRangesListServicesAndPrograms()
+        {
+            this.page.ByProcess = true;
+            this.Read(Machine, (Exports, 1, 1), (First, 1, 1));
+
+            this.page.RangeCommand.Execute(nameof(TrafficRange.Hour));
+            for (int i = 0; i < 500 && !this.Names.Contains("EXPORTS"); i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.Equal(new[] { "EXPORTS", "Idle" }, this.Names);
+
+            this.page.RangeCommand.Execute(nameof(TrafficRange.Live));
+            Assert.Equal(new[] { "python.exe (15772)", "python.exe (6124)" }, this.Names);
+        }
+
+        [Fact]
+        public void TheChoiceIsRemembered()
+        {
+            this.page.ByProcess = true;
+
+            using var next = this.Open();
+            Assert.True(next.ByProcess);
+        }
+
+        private IEnumerable<string> Names => this.page.Rows.Select(row => row.DisplayName);
+
+        private TrafficItem Row(string name) => Assert.Single(this.page.Rows, row => row.DisplayName == name);
+
+        private TrafficViewModel Open()
+        {
+            var opened = new TrafficViewModel(AppSettings.Load(Path.Combine(this.directory, "settings.json")), new TrafficHistory(Path.Combine(this.directory, "traffic")), this.commandLines);
+            opened.Services.Add(new ServiceEntry("exports", "EXPORTS", "C:/svc/WinSW.exe", null));
+            opened.Services.Add(new ServiceEntry("idle", "Idle", "C:/svc/WinSW.exe", null));
+            return opened;
+        }
+
+        /// <summary>A reading two seconds after the last, of what each process sent and received in them.</summary>
+        private void Read(Dictionary<int, string> running, params (int ProcessId, long Sent, long Received)[] counts)
+        {
+            this.at += TimeSpan.FromSeconds(2);
+            this.page.CountIn(new TrafficReading(
+                this.at,
+                new TrafficDrain(counts.ToDictionary(count => count.ProcessId, count => new TrafficCount(new TrafficBytes(count.Sent, count.Received), default)), TimeSpan.FromSeconds(2), 0, false),
+                new[] { new ServiceProcesses("exports", true, ImmutableArray.Create(Wrapper, Exports)), new ServiceProcesses("idle", false, ImmutableArray<int>.Empty) },
+                new ProcessSnapshot(running.Select(process => new ProcessRecord(process.Key, 0, process.Value, null, default, 0, 0)))));
+            this.page.ShowFigures();
+        }
+    }
+}

@@ -1007,6 +1007,9 @@
     <sys:String x:Key="M.Traffic.Receive">受信</sys:String>
     <sys:String x:Key="M.Traffic.ShowPrograms">ほかのプログラムも表示</sys:String>
     <sys:String x:Key="M.Traffic.ShowProgramsTip">ここのサービスが起動したものではないプログラムも、実行ファイル名ごとに表示します。手動やほかのツールで起動した python.exe などです。行にマウスを合わせると、プロセスごとの内訳が見られます。</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcess">プロセスごとに表示</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcessTip">プロセスごとに 1 行で、PID、属しているサービス、起動時の引数を表示します。リソース モニターと 1 つずつ見比べられます。python.exe がいくつもあるときに、どれが通信しているのかが分かります。「リアルタイム」だけの表示です。履歴はサービス名とプログラム名ごとに保存されます。終了したプロセスの行は消えますが、その通信量は上のグラフと合計に残ります。</sys:String>
+    <sys:String x:Key="M.Traffic.ProcessHeading">プロセス</sys:String>
     <sys:String x:Key="M.Traffic.Program">サービス以外</sys:String>
     <sys:String x:Key="M.Traffic.Unnamed">識別する前に終了したプログラム</sys:String>
     <sys:String x:Key="M.Traffic.Process">{0}（PID {1}）: 受信 {2}、送信 {3}</sys:String>

@@ -1,9 +1,14 @@
+using System;
+using System.Collections.Generic;
 using WinSW.Gui.Mvvm;
 using WinSW.Gui.Services;
 
 namespace WinSW.Gui.Model
 {
-    /// <summary>One row of the Traffic page: a service, or a program no service on the list started.</summary>
+    /// <summary>
+    /// One row of the Traffic page: a service, a program no service on the list started, or a single
+    /// process of either.
+    /// </summary>
     public sealed class TrafficItem : ObservableObject
     {
         private string displayName;
@@ -28,14 +33,20 @@ namespace WinSW.Gui.Model
             set => this.Set(ref this.displayName, value);
         }
 
-        /// <summary>The second line: a service's name in Windows, a program's process IDs.</summary>
+        /// <summary>
+        /// The second line: a service's name in Windows, a program's process IDs, or whose a single
+        /// process is and what it was started with.
+        /// </summary>
         public string Detail
         {
             get => this.detail;
             set => this.Set(ref this.detail, value);
         }
 
-        /// <summary>The row's tooltip: each of its processes with its rates now.</summary>
+        /// <summary>Every process the row is of, for the search: the second line has room for a few.</summary>
+        public IReadOnlyCollection<int> ProcessIds { get; set; } = Array.Empty<int>();
+
+        /// <summary>The row's tooltip: each of its processes with its rates now, or a single one's command line.</summary>
         public string Processes
         {
             get => this.processes;

@@ -153,9 +153,12 @@ Across the pages:
   time: *Live* is the last five minutes, with the rates now and the sums since counting began;
   the others show the average rate, the peak and the amount over that time. *Show other
   programs* lists what no service started as well, by the name of the executable, with the
-  process IDs under it. Click a row to see it alone in the chart, a column heading to sort by
-  it and again to reverse the order. Windows keeps no such figures, so they are counted from
-  the kernel's own network events, which has consequences:
+  process IDs under it. *List each process*, in the live figures, has a row for every process
+  instead, with its PID, the service it belongs to and the arguments it was started with: with
+  eight processes called `python.exe`, that is how to find the one Resource Monitor shows.
+  Searching for a PID finds the row it is in either way. Click a row to see it alone in the
+  chart, a column heading to sort by it and again to reverse the order. Windows keeps no such
+  figures, so they are counted from the kernel's own network events, which has consequences:
     - Reading them takes administrator rights (or membership of *Performance Log Users*);
       without them the page offers to restart the console as administrator. The history can be
       looked at without them.
@@ -173,6 +176,9 @@ Across the pages:
       are counted, as Resource Monitor counts them, once for the one that sent and once for the
       one that received. Clear *Include traffic within this machine* to see only what left the
       machine or came in; a program with nothing else then leaves the list.
+    - The history is kept by name, so single processes are in the live figures only. One that
+      has ended leaves the list; its traffic stays in the sums of its service or program.
+      Passwords and tokens that can be recognised in the arguments are masked.
     - Some traffic cannot be put down to a service and is listed among the other programs: what
       Windows carries itself for programs built on HTTP.sys (.NET's `HttpListener`) and for
       file shares, under *System*, and that of a child process that started and ended within a

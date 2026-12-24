@@ -17,7 +17,8 @@ namespace WinSW.Gui.Services
 
         private readonly ProcessSnapshot? processes;
 
-        private TrafficReading(DateTime at, TrafficDrain drain, IReadOnlyList<ServiceProcesses> services, ProcessSnapshot? processes)
+        /// <summary>From values already in hand; the tests describe a reading with it.</summary>
+        internal TrafficReading(DateTime at, TrafficDrain drain, IReadOnlyList<ServiceProcesses> services, ProcessSnapshot? processes)
         {
             this.At = at;
             this.Drain = drain;
@@ -34,6 +35,9 @@ namespace WinSW.Gui.Services
 
         /// <summary>The executable of a process, "python.exe"; null when it was not running.</summary>
         public string? NameOf(int processId) => this.processes?.TryGet(processId, out var process) == true ? process.Name : null;
+
+        /// <summary>When a process began, which tells it from an earlier one of the same ID.</summary>
+        public DateTime? StartedAtOf(int processId) => this.processes?.TryGet(processId, out var process) == true ? process.StartedAt : null;
 
         /// <summary>
         /// The services are asked for here rather than taken from the Services page's rows, whose

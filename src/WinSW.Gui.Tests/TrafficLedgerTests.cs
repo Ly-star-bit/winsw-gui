@@ -120,6 +120,40 @@ namespace WinSW.Gui.Tests
                 this.ledger.Processes.OrderBy(process => process.ProcessId));
         }
 
+        [Fact]
+        public void AProcessCanBeAskedForByItself()
+        {
+            this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 20, 21 }, (10, 1), (20, 26), (21, 27));
+            this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 20, 21 }, (20, 4));
+
+            var one = new TrafficKey(false, "python.exe", 20);
+            Assert.Equal(30, this.ledger.TotalOf(one).Network.Sent);
+            Assert.Equal(4, this.ledger.LatestOf(one).Network.Sent);
+            Assert.Equal(57, this.ledger.TotalOf(TrafficKey.Program("python.exe")).Network.Sent);
+            Assert.Equal(1, this.ledger.TotalOf(new TrafficKey(true, "python.exe", 10)).Network.Sent);
+
+            // Another program's by now, though the number is the same.
+            Assert.Null(this.ledger.ProcessOf(new TrafficKey(false, "node.exe", 20)));
+
+            this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 21 });
+            Assert.Null(this.ledger.ProcessOf(one));
+            Assert.Equal(default, this.ledger.TotalOf(one));
+            Assert.Equal(57, this.ledger.TotalOf(TrafficKey.Program("python.exe")).Network.Sent);
+        }
+
+        /// <summary>The history is given the sums alone: with the processes among them everything would be there twice.</summary>
+        [Fact]
+        public void TheProcessesAreNotAmongTheSums()
+        {
+            this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 20, 21 }, (10, 1), (20, 26), (21, 27));
+
+            Assert.All(this.ledger.Latest.Keys.Concat(this.ledger.Totals.Keys), key => Assert.Null(key.ProcessId));
+
+            var both = this.ledger.LatestWithProcesses();
+            Assert.Equal(this.ledger.Latest, both.Where(entry => entry.Key.ProcessId is null).ToDictionary(entry => entry.Key, entry => entry.Value));
+            Assert.Equal(new int?[] { 10, 20, 21 }, both.Keys.Where(key => key.ProcessId != null).Select(key => key.ProcessId).OrderBy(id => id));
+        }
+
         /// <summary>The history writes a reading while the next one may be on its way.</summary>
         [Fact]
         public void AReadingHandedOutDoesNotChangeAfterwards()

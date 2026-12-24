@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using WinSW.Gui.Model;
 
@@ -28,18 +29,20 @@ namespace WinSW.Gui.ViewModels
     internal static class TrafficRows
     {
         /// <summary>
-        /// The rows with <paramref name="needle"/> in either of their lines — a name, or a program's
-        /// process IDs — in order. Rows with the same figure — every idle service, by rate — stay in
+        /// The rows with <paramref name="needle"/> in either of their lines, or that have the process
+        /// whose ID it is, in order. Rows with the same figure — every idle service, by rate — stay in
         /// order of name whichever way the column is sorted, so that they do not change places from
         /// one reading to the next.
         /// </summary>
         public static List<TrafficItem> Arrange(IEnumerable<TrafficItem> rows, string needle, TrafficColumn column, bool descending)
         {
+            int? processId = int.TryParse(needle, NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;
             var matching = needle.Length == 0
                 ? rows
                 : rows.Where(row => row.DisplayName.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
                     || row.Key.Name.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
-                    || row.Detail.Contains(needle, StringComparison.CurrentCultureIgnoreCase));
+                    || row.Detail.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
+                    || (processId is { } wanted && row.ProcessIds.Contains(wanted)));
 
             if (column == TrafficColumn.Name)
             {

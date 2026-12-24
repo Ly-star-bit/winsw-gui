@@ -245,6 +245,7 @@
                     PlaceholderText="{DynamicResource M.Ph.Search}"
                     Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
                 <CheckBox MinWidth="0" Margin="0,0,14,4" VerticalAlignment="Center" Content="{DynamicResource M.Traffic.ShowPrograms}" IsChecked="{Binding ShowPrograms}" ToolTip="{DynamicResource M.Traffic.ShowProgramsTip}" />
+                <CheckBox MinWidth="0" Margin="0,0,14,4" VerticalAlignment="Center" Content="{DynamicResource M.Traffic.ByProcess}" IsChecked="{Binding ByProcess}" ToolTip="{DynamicResource M.Traffic.ByProcessTip}" Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}" />
                 <CheckBox MinWidth="0" Margin="0,0,14,4" VerticalAlignment="Center" Content="{DynamicResource M.Traffic.IncludeLocal}" IsChecked="{Binding IncludeLocal}" ToolTip="{DynamicResource M.Traffic.IncludeLocalTip}" />
                 <Button Margin="0,0,8,4" Padding="12,6" Command="{Binding ResetCommand}" ToolTip="{DynamicResource M.Traffic.ResetTip}" Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
@@ -370,7 +371,7 @@
                                     <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
                                     <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
                                 </Grid.ColumnDefinitions>
-                                <Button Grid.Column="0" CommandParameter="Name" Content="{DynamicResource M.Traffic.Service}" HorizontalContentAlignment="Left" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=Name}" />
+                                <Button Grid.Column="0" CommandParameter="Name" Content="{Binding NameHeading}" HorizontalContentAlignment="Left" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=Name}" />
                                 <Button Grid.Column="1" CommandParameter="SendRate" Content="{Binding SendRateHeading}" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=SendRate}" />
                                 <Button Grid.Column="2" CommandParameter="ReceiveRate" Content="{Binding ReceiveRateHeading}" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=ReceiveRate}" />
                                 <Button Grid.Column="3" CommandParameter="Sent" Content="{DynamicResource M.Traffic.Sent}" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=Sent}" />

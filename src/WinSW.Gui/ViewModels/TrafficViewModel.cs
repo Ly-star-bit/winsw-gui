@@ -42,9 +42,11 @@ namespace WinSW.Gui.ViewModels
         /// </summary>
         private static readonly TimeSpan BackgroundInterval = TimeSpan.FromSeconds(5);
 
+        private readonly AppSettings settings;
         private readonly DispatcherTimer timer = new() { Interval = PollInterval };
         private readonly TrafficLedger ledger = new();
-        private readonly TrafficHistory history = new(TrafficHistory.DefaultFolder);
+        private readonly TrafficHistory history;
+        private readonly ProcessCommandLines commandLines;
         private readonly RecentTraffic recent = new();
         private readonly Dictionary<TrafficKey, TrafficItem> rows = new();
 
@@ -90,14 +92,15 @@ namespace WinSW.Gui.ViewModels
         /// Counting was stopped, by the user — in this run of the console or an earlier one — or by
         /// another console taking the trace over. Opening the page does not start it then; the button does.
         /// </summary>
-        private bool stopped = AppSettings.Current.TrafficRecording == false;
+        private bool stopped;
         private bool needsAdministrator;
         private string? problemKey;
         private string problemDetail = string.Empty;
         private string filter = string.Empty;
         private string filterNeedle = string.Empty;
-        private bool includeLocal = AppSettings.Current.TrafficLocal;
-        private bool showPrograms = AppSettings.Current.TrafficPrograms;
+        private bool includeLocal;
+        private bool showPrograms;
+        private bool byProcess;
         private TrafficRange range;
         private DateTime? customFromDate;
         private DateTime? customToDate;
@@ -117,7 +120,20 @@ namespace WinSW.Gui.ViewModels
         private double chartReceiveRate;
 
         public TrafficViewModel()
+            : this(AppSettings.Current, new TrafficHistory(TrafficHistory.DefaultFolder), new ProcessCommandLines())
         {
+        }
+
+        internal TrafficViewModel(AppSettings settings, TrafficHistory history, ProcessCommandLines commandLines)
+        {
+            this.settings = settings;
+            this.history = history;
+            this.commandLines = commandLines;
+            this.stopped = settings.TrafficRecording == false;
+            this.includeLocal = settings.TrafficLocal;
+            this.showPrograms = settings.TrafficPrograms;
+            this.byProcess = settings.TrafficProcesses;
+
             this.timer.Tick += (_, _) => ErrorLog.Observe(this.ReadAsync(), "traffic");
 
             this.StartCommand = new AsyncRelayCommand(this.StartAsync, () => !this.IsCounting && !this.starting);
@@ -239,8 +255,27 @@ namespace WinSW.Gui.ViewModels
             {
                 if (this.Set(ref this.showPrograms, value))
                 {
-                    AppSettings.Current.TrafficPrograms = value;
-                    AppSettings.Current.Save();
+                    this.settings.TrafficPrograms = value;
+                    this.settings.Save();
+                    this.ShowFigures();
+                }
+            }
+        }
+
+        /// <summary>
+        /// A row for each process, as Resource Monitor has them, rather than for each service and
+        /// program: among eight processes of one name, which is the one with the traffic. In the
+        /// live figures only, since the history keeps no processes apart.
+        /// </summary>
+        public bool ByProcess
+        {
+            get => this.byProcess;
+            set
+            {
+                if (this.Set(ref this.byProcess, value))
+                {
+                    this.settings.TrafficProcesses = value;
+                    this.settings.Save();
                     this.ShowFigures();
                 }
             }
@@ -292,8 +327,8 @@ namespace WinSW.Gui.ViewModels
             {
                 if (this.Set(ref this.includeLocal, value))
                 {
-                    AppSettings.Current.TrafficLocal = value;
-                    AppSettings.Current.Save();
+                    this.settings.TrafficLocal = value;
+                    this.settings.Save();
                     this.ShowFigures();
                 }
             }
@@ -335,6 +370,8 @@ namespace WinSW.Gui.ViewModels
         public string ChartEmptyText =>
             this.chart is null || this.chart.Points.Any(point => point.IsKnown) ? string.Empty :
             Localizer.Get(this.slice != null ? "M.Traffic.NoHistory" : this.IsCounting ? "M.Traffic.FirstReading" : "M.Traffic.NotCounting");
+
+        public string NameHeading => Localizer.Get(this.ListsProcesses ? "M.Traffic.ProcessHeading" : "M.Traffic.Service");
 
         // A rate is the last reading's in the live figures and an average in the others.
         public string SendRateHeading => Localizer.Get(this.slice is null ? "M.Traffic.SendRate" : "M.Traffic.SendAverage");
@@ -406,8 +443,14 @@ namespace WinSW.Gui.ViewModels
 
         private bool OnScreen => this.pageShown && !this.inTray;
 
-        /// <summary>Everything the figures on screen know any traffic of.</summary>
+        /// <summary>Everything the figures on screen know any traffic of: services and programs, not their processes.</summary>
         private IEnumerable<TrafficKey> KnownKeys => this.slice?.Keys ?? this.ledger.Totals.Keys;
+
+        /// <summary>The rows are of single processes.</summary>
+        private bool ListsProcesses => this.byProcess && this.slice is null;
+
+        /// <summary>The time the rates on screen are over.</summary>
+        private double MeasuredSeconds => this.slice?.Covered.TotalSeconds ?? this.elapsed.TotalSeconds;
 
         /// <summary>
         /// Goes on counting from where the last run of the console left off, if it was counting then.
@@ -416,7 +459,7 @@ namespace WinSW.Gui.ViewModels
         /// </summary>
         public void ResumeRecording()
         {
-            if (AppSettings.Current.TrafficRecording == true && !this.stopped && this.StartCommand.CanExecute(null))
+            if (this.settings.TrafficRecording == true && !this.stopped && this.StartCommand.CanExecute(null))
             {
                 this.StartCommand.Execute(null);
             }
@@ -555,7 +598,7 @@ namespace WinSW.Gui.ViewModels
                 this.trace = started;
                 this.readTo = null;
                 this.SetHistoryProblem(kept, this.history.Failure);
-                SetRecording(true);
+                this.SetRecording(true);
                 this.stopped = false;
                 this.NeedsAdministrator = false;
                 this.StartOver();
@@ -587,7 +630,7 @@ namespace WinSW.Gui.ViewModels
         {
             this.timer.Stop();
             this.stopped = true;
-            SetRecording(false);
+            this.SetRecording(false);
             try
             {
                 // One last reading, so that the sums hold everything up to now.
@@ -649,28 +692,11 @@ namespace WinSW.Gui.ViewModels
                 return;
             }
 
-            this.ledger.Post(taken.Drain.Counts, taken.Services, taken.NameOf);
-            this.elapsed = taken.Drain.Elapsed;
-
-            // Where the last reading ended, so that no two overlap — unless the clock was set, and
-            // then as long ago as it really was.
+            var (from, to) = this.CountIn(taken);
             var counted = this.ledger.Latest;
-            var to = taken.At;
-            var from = to - this.elapsed;
-            if (this.readTo is { } last && (last - from).Duration() < TimeSpan.FromSeconds(1))
-            {
-                from = last;
-            }
-
-            this.readTo = to;
-            this.recent.Post(from, to, counted);
             await Task.Run(() => this.history.Post(from, to, counted)).ConfigureAwait(true);
             this.NoteHistoryFailure();
             this.Follow(from, to, counted);
-            this.dropped = Math.Max(this.dropped, taken.Drain.Dropped);
-
-            this.running.Clear();
-            this.running.UnionWith(taken.Services.Where(service => service.IsRunning).Select(service => service.Name));
 
             if (taken.Drain.Ended)
             {
@@ -681,8 +707,39 @@ namespace WinSW.Gui.ViewModels
             }
             else if (this.OnScreen)
             {
+                if (this.IsLive)
+                {
+                    // Whether or not they are listed now, so that they are there once they are.
+                    int[] processes = this.ledger.Processes.Select(process => process.ProcessId).ToArray();
+                    await Task.Run(() => this.commandLines.Update(processes, taken.StartedAtOf)).ConfigureAwait(true);
+                }
+
                 await this.ShowLatestAsync().ConfigureAwait(true);
             }
+        }
+
+        /// <summary>Adds a reading to the live figures, and returns the time it is of.</summary>
+        internal (DateTime From, DateTime To) CountIn(TrafficReading taken)
+        {
+            this.ledger.Post(taken.Drain.Counts, taken.Services, taken.NameOf);
+            this.elapsed = taken.Drain.Elapsed;
+
+            // Where the last reading ended, so that no two overlap — unless the clock was set, and
+            // then as long ago as it really was.
+            var to = taken.At;
+            var from = to - this.elapsed;
+            if (this.readTo is { } last && (last - from).Duration() < TimeSpan.FromSeconds(1))
+            {
+                from = last;
+            }
+
+            this.readTo = to;
+            this.recent.Post(from, to, this.ledger.LatestWithProcesses());
+            this.dropped = Math.Max(this.dropped, taken.Drain.Dropped);
+
+            this.running.Clear();
+            this.running.UnionWith(taken.Services.Where(service => service.IsRunning).Select(service => service.Name));
+            return (from, to);
         }
 
         /// <summary>Has the history looked up for the range chosen, at once or as soon as the reading under way is done with.</summary>
@@ -762,20 +819,26 @@ namespace WinSW.Gui.ViewModels
         private TrafficBytes TotalOf(TrafficKey key) =>
             (this.slice?.TotalOf(key) ?? this.ledger.TotalOf(key)).Shown(this.includeLocal);
 
+        /// <summary>What a key's rates are worked out from, over <see cref="MeasuredSeconds"/>.</summary>
+        private TrafficBytes MeasuredOf(TrafficKey key) =>
+            this.slice is null ? this.ledger.LatestOf(key).Shown(this.includeLocal) : this.TotalOf(key);
+
         /// <summary>Brings the rows, the chart and the lines below up to the last reading.</summary>
-        private void ShowFigures()
+        internal void ShowFigures()
         {
-            // The services on the list always, with nothing beside them if there was nothing; and
-            // whatever else had traffic, services since uninstalled among it.
-            var names = new Dictionary<TrafficKey, string>();
+            var services = new Dictionary<TrafficKey, string>();
             foreach (var service in this.Services)
             {
-                names.TryAdd(TrafficKey.Service(service.ServiceName), service.DisplayName);
+                services.TryAdd(TrafficKey.Service(service.ServiceName), service.DisplayName);
             }
 
-            foreach (var key in this.KnownKeys)
+            // The services on the list always, with nothing beside them if there was nothing; and
+            // whatever else had traffic, services since uninstalled among it. Of the processes, only
+            // those that had any.
+            var names = this.ListsProcesses ? new Dictionary<TrafficKey, string>() : new Dictionary<TrafficKey, string>(services);
+            foreach (var key in this.ListsProcesses ? this.ledger.Processes.Select(process => process.OwnKey) : this.KnownKeys)
             {
-                if ((key.IsService || this.showPrograms) && this.TotalOf(key) != default)
+                if (this.IsListed(key) && this.TotalOf(key) != default)
                 {
                     names.TryAdd(key, NameOf(key));
                 }
@@ -783,7 +846,8 @@ namespace WinSW.Gui.ViewModels
 
             if (this.selected is { } chosen)
             {
-                if (chosen.IsService || this.showPrograms)
+                // Not when the rows are of the other kind by now, or the process has ended.
+                if (this.IsListed(chosen) && (this.ListsProcesses ? this.ledger.ProcessOf(chosen) != null : chosen.ProcessId is null))
                 {
                     names.TryAdd(chosen, NameOf(chosen));
                 }
@@ -795,7 +859,6 @@ namespace WinSW.Gui.ViewModels
             }
 
             var processes = this.ledger.Processes.ToLookup(process => process.Key);
-            double seconds = this.slice?.Covered.TotalSeconds ?? this.elapsed.TotalSeconds;
 
             foreach (var (key, name) in names)
             {
@@ -805,13 +868,21 @@ namespace WinSW.Gui.ViewModels
                     this.rows.Add(key, row);
                 }
 
-                var total = this.TotalOf(key);
-                var own = processes[key].OrderBy(process => process.ProcessId).ToList();
                 row.DisplayName = name;
-                row.IsRunning = key.IsService ? this.running.Contains(key.Name) : own.Count > 0 && this.IsCounting;
-                row.Detail = key.IsService ? key.Name : ProgramDetail(own);
-                row.Processes = this.ProcessesText(row, own);
-                row.Update(total, this.slice is null ? this.ledger.LatestOf(key).Shown(this.includeLocal) : total, seconds);
+                if (this.ledger.ProcessOf(key) is { } single)
+                {
+                    this.Describe(row, single, single.Key.IsService ? services.GetValueOrDefault(single.Key, single.Key.Name) : Localizer.Get("M.Traffic.Program"));
+                }
+                else
+                {
+                    var own = processes[key].OrderBy(process => process.ProcessId).ToList();
+                    row.IsRunning = key.IsService ? this.running.Contains(key.Name) : own.Count > 0 && this.IsCounting;
+                    row.Detail = key.IsService ? key.Name : ProgramDetail(own);
+                    row.ProcessIds = own.ConvertAll(process => process.ProcessId);
+                    row.Processes = this.ProcessesText(row, own);
+                }
+
+                row.Update(this.TotalOf(key), this.MeasuredOf(key), this.MeasuredSeconds);
             }
 
             foreach (var gone in this.rows.Keys.Where(key => !names.ContainsKey(key)).ToList())
@@ -822,7 +893,24 @@ namespace WinSW.Gui.ViewModels
             this.Arrange();
             this.RaiseTexts();
 
-            static string NameOf(TrafficKey key) => key.Name.Length > 0 ? key.Name : Localizer.Get("M.Traffic.Unnamed");
+            static string NameOf(TrafficKey key) =>
+                key.ProcessId is { } processId ? $"{key.Name} ({processId})" :
+                key.Name.Length > 0 ? key.Name :
+                Localizer.Get("M.Traffic.Unnamed");
+        }
+
+        private bool IsListed(TrafficKey key) => key.IsService || this.showPrograms;
+
+        /// <summary>The second line and the tooltip of a single process: whose it is, and what it was started with.</summary>
+        private void Describe(TrafficItem row, ProcessTraffic process, string owner)
+        {
+            string line = this.commandLines.TextOf(process.ProcessId);
+            string arguments = ProcessCommandLines.ArgumentsOf(line, process.Name);
+
+            row.IsRunning = this.IsCounting;
+            row.Detail = arguments.Length > 0 ? owner + " · " + arguments : owner;
+            row.ProcessIds = new[] { process.ProcessId };
+            row.Processes = string.Join(Environment.NewLine, new[] { row.DisplayName, owner, line }.Where(text => text.Length > 0));
         }
 
         /// <summary>A program's second line: that it is no service's, and which processes it is.</summary>
@@ -855,14 +943,20 @@ namespace WinSW.Gui.ViewModels
         /// <summary>The chart, and the figures over it, of the row selected or of every row in the list.</summary>
         private void ShowChart()
         {
-            var shown = this.SelectedRow is { } row ? new List<TrafficItem> { row } : this.Rows.ToList();
-            var keys = shown.Select(item => item.Key).ToHashSet();
+            // All of the processes is all of the services and programs: a process that has ended is
+            // off the list, and what it sent is not to vanish from the chart with it.
+            var keys = (this.SelectedRow is { } row ? new[] { row.Key } :
+                this.ListsProcesses && this.filterNeedle.Length == 0 ? this.KnownKeys.Where(this.IsListed) :
+                this.Rows.Select(item => item.Key)).ToHashSet();
             var source = this.slice ?? this.recent.Slice(this.readTo ?? DateTime.UtcNow);
 
             this.Chart = new TrafficChartData(source.From, source.To, source.Points(keys.Contains, this.includeLocal));
-            this.chartTotal = shown.Aggregate(default(TrafficBytes), (sum, item) => sum + new TrafficBytes(item.Sent, item.Received));
-            this.chartSendRate = shown.Sum(item => item.SendRate);
-            this.chartReceiveRate = shown.Sum(item => item.ReceiveRate);
+            this.chartTotal = keys.Aggregate(default(TrafficBytes), (sum, key) => sum + this.TotalOf(key));
+
+            var measured = keys.Aggregate(default(TrafficBytes), (sum, key) => sum + this.MeasuredOf(key));
+            double seconds = this.MeasuredSeconds;
+            this.chartSendRate = seconds > 0 ? measured.Sent / seconds : 0;
+            this.chartReceiveRate = seconds > 0 ? measured.Received / seconds : 0;
 
             this.Raise(nameof(this.ChartTitle));
             this.Raise(nameof(this.ChartSendRateText));
@@ -908,12 +1002,12 @@ namespace WinSW.Gui.ViewModels
         }
 
         /// <summary>Remembered, so that the next run of the console goes on counting by itself.</summary>
-        private static void SetRecording(bool on)
+        private void SetRecording(bool on)
         {
-            if (AppSettings.Current.TrafficRecording != on)
+            if (this.settings.TrafficRecording != on)
             {
-                AppSettings.Current.TrafficRecording = on;
-                AppSettings.Current.Save();
+                this.settings.TrafficRecording = on;
+                this.settings.Save();
             }
         }
 
@@ -961,6 +1055,7 @@ namespace WinSW.Gui.ViewModels
             this.Raise(nameof(this.ChartSentText));
             this.Raise(nameof(this.ChartReceivedText));
             this.Raise(nameof(this.ChartEmptyText));
+            this.Raise(nameof(this.NameHeading));
             this.Raise(nameof(this.SendRateHeading));
             this.Raise(nameof(this.ReceiveRateHeading));
             this.Raise(nameof(this.StatusText));

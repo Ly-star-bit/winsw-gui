@@ -567,6 +567,54 @@ namespace WinSW.Gui.Services
             }
         }
 
+        /// <summary>
+        /// Not in Microsoft's documentation, though process viewers have long gone by it. Known
+        /// since Windows 8.1, which is Server 2012 R2; what does not know it refuses it.
+        /// </summary>
+        private const int ProcessCommandLineInformation = 60;
+
+        [DllImport("ntdll.dll")]
+        private static extern int NtQueryInformationProcess(IntPtr process, int informationClass, IntPtr buffer, int bufferLength, out int returnLength);
+
+        /// <summary>
+        /// What a process was started with, or null when it cannot be read; see
+        /// <see cref="ImagePathOf"/>, which asks for the same rights.
+        /// </summary>
+        internal static string? CommandLineOf(int processId)
+        {
+            IntPtr process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+            if (process == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            IntPtr buffer = IntPtr.Zero;
+            try
+            {
+                // Without a buffer it fails, and says how large one has to be: the string's head
+                // with its characters behind it.
+                _ = NtQueryInformationProcess(process, ProcessCommandLineInformation, IntPtr.Zero, 0, out int size);
+                if (size < Marshal.SizeOf<UNICODE_STRING>())
+                {
+                    return null;
+                }
+
+                buffer = Marshal.AllocHGlobal(size);
+                if (NtQueryInformationProcess(process, ProcessCommandLineInformation, buffer, size, out _) < 0)
+                {
+                    return null;
+                }
+
+                var text = Marshal.PtrToStructure<UNICODE_STRING>(buffer);
+                return text.Buffer == IntPtr.Zero ? null : Marshal.PtrToStringUni(text.Buffer, text.Length / sizeof(char));
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+                CloseHandle(process);
+            }
+        }
+
         /// <summary>Any process may take the foreground next; see <see cref="AllowSetForegroundWindow"/>.</summary>
         internal const int ASFW_ANY = -1;
 

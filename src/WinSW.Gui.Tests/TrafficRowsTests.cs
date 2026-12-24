@@ -62,6 +62,16 @@ namespace WinSW.Gui.Tests
             Assert.Same(program, Assert.Single(TrafficRows.Arrange(this.All.Append(program), "11244", TrafficColumn.Name, false)));
         }
 
+        /// <summary>Whichever of its processes it is, and not only one of those the second line has room for.</summary>
+        [Fact]
+        public void TheSearchFindsARowByAnyProcessOfIt()
+        {
+            this.beta.ProcessIds = new[] { 6124, 15772 };
+
+            Assert.Same(this.beta, Assert.Single(TrafficRows.Arrange(this.All, "15772", TrafficColumn.Name, false)));
+            Assert.Empty(TrafficRows.Arrange(this.All, "1577", TrafficColumn.Name, false));
+        }
+
         [Fact]
         public void ApplyMovesRowsRatherThanRemakingThem()
         {
