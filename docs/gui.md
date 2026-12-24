@@ -14,6 +14,7 @@ It is a separate program. The wrapper binary is unchanged and does not depend on
 | **Configuration** | A form over the XML configuration file with live validation and a preview of exactly what will be written. Comments and formatting in an existing file are preserved. A configuration that is not yet a service can be installed as one from here — the bundled wrapper is placed beside it if there is not one already; a configuration that already belongs to a service can be pushed to it with `winsw refresh`. |
 | **Desktop tasks** | Programs that need a real desktop — an automation robot above all — hosted in the logged-on session by a scheduled task rather than in session 0 by the service control manager, with the same configuration, logs and supervision. See [Desktop tasks](desktop-tasks.md) ([中文](desktop-tasks.zh-CN.md)). |
 | **Logs** | Tails the service's log files (including rolled files) with filtering, follow mode and pause. |
+| **Traffic** | What each service sends and receives over the network — the rate now and the amount since counting began — sortable by any column. Needs administrator rights; see *Traffic per service*. |
 | **New service** | A four-step wizard: pick the program, describe the service, choose logging and recovery, then write the configuration and install it — one elevation prompt covers both install and start. Each service gets a folder of its own under an install root (`%ProgramData%\WinSW` by default, changeable in Settings), all sharing one WinSW executable in `bin`; the program's own folder is left untouched unless asked for. The first step also chooses between a Windows service and a [desktop task](desktop-tasks.md); a desktop task needs no elevation at all and installs under `%LOCALAPPDATA%\WinSW`. |
 
 Across the pages:
@@ -135,6 +136,24 @@ Across the pages:
   CPU sparkline and a memory line covering the last hour at one point a minute — drawn from
   zero, so a leak shows as a climb and a wobble stays a wobble — plus what the service
   depends on and what depends on it.
+- **Traffic per service**: the Traffic page adds up what a service's wrapper and every process
+  under it send and receive, TCP and UDP, IPv4 and IPv6. Click a column heading to sort by it
+  and again to reverse the order. Windows keeps no such figures, so they are counted from the
+  kernel's own network events, which has consequences:
+    - Reading them takes administrator rights (or membership of *Performance Log Users*);
+      without them the page offers to restart the console as administrator.
+    - Counting starts when the page is first opened. It then goes on behind other pages and in
+      the tray until *Stop counting* or the end of the console; nothing is kept from one run
+      of the console to the next. *Reset* starts the sums over.
+    - The figures are the data itself, without TCP and IP headers and retransmissions, so a
+      network card's own counters read somewhat higher.
+    - Programs on the machine talking to each other (127.0.0.1, or the machine's own address)
+      are left out unless *Include traffic within this machine* is ticked.
+    - Some traffic cannot be put down to a service and is shown under the list as everything
+      else on the machine: what Windows carries itself for programs built on HTTP.sys (.NET's
+      `HttpListener`) and for file shares, and that of a child process that started and ended
+      within a few seconds, between two looks at the process list.
+    - Desktop tasks are not listed, only services.
 - **A program left running**: a service reads as stopped once its wrapper has gone, whatever
   became of the program the wrapper started. When that program is still up — typically after
   the wrapper crashed or was ended from Task Manager — the row carries a marker and the detail

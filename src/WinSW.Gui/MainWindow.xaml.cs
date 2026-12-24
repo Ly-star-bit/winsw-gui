@@ -258,8 +258,10 @@ namespace WinSW.Gui
                 this.tray.Visible = true;
 
                 // Keep polling while hidden so an unexpected stop still produces a notification;
-                // states alone, since nobody sees the page. RestoreFromTray undoes it.
+                // states alone, since nobody sees the page. RestoreFromTray undoes it. Traffic
+                // that is being counted goes on being counted, at a slower rate of readings.
                 this.shell.Dashboard.KeepWatching();
+                this.shell.Traffic.KeepWatching();
             }
         }
 
@@ -273,6 +275,7 @@ namespace WinSW.Gui
             // Someone is looking again: the Services page, if it is in front, goes back to the
             // full reading it dropped while the window was in the tray.
             this.shell.Dashboard.LeaveTray();
+            this.shell.Traffic.LeaveTray();
         }
 
         /// <summary>

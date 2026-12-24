@@ -137,19 +137,21 @@ namespace WinSW.Gui.ViewModels
             this.Tasks = new DesktopTasksViewModel();
             this.Wizard = new WizardViewModel { Sources = this.Dashboard.Services, TaskSources = this.Tasks.Tasks };
             this.Remote = new RemoteViewModel();
+            this.Traffic = new TrafficViewModel { Services = this.Dashboard.Services };
             this.Logs.Services = this.Dashboard.Services;
 
             // The settings page binds to this shell itself; its DataTemplate maps ShellViewModel → SettingsView.
             // The glyphs are escapes rather than literal characters: they live in the Unicode
             // private use area, and a tool that does not know that has dropped them before.
             // They are Fluent System Icons, SymbolRegular 20 in WPF-UI: Home, Desktop, Edit,
-            // DocumentText, Add, Globe, Settings.
+            // DocumentText, ArrowBidirectionalUpDown, Add, Globe, Settings.
             this.Items = new ObservableCollection<NavigationItem>
             {
                 new("\uF480", "M.Nav.Services", "M.Nav.ServicesSub", this.Dashboard),
                 new("\uF359", "M.Nav.Tasks", "M.Nav.TasksSub", this.Tasks),
                 new("\uF3DD", "M.Nav.Config", "M.Nav.ConfigSub", this.Editor),
                 new("\uE557", "M.Nav.Logs", "M.Nav.LogsSub", this.Logs),
+                new("\uE084", "M.Nav.Traffic", "M.Nav.TrafficSub", this.Traffic),
                 new("\uF109", "M.Nav.New", "M.Nav.NewSub", this.Wizard),
                 new("\uF45A", "M.Nav.Remote", "M.Nav.RemoteSub", this.Remote),
                 new("\uF6A9", "M.Nav.Settings", "M.Nav.SettingsSub", this),
@@ -360,13 +362,14 @@ namespace WinSW.Gui.ViewModels
 
         /// <summary>
         /// Releases what the pages hold outside this process: the trial run's child process,
-        /// and the handle on the log being tailed.
+        /// the handle on the log being tailed, and the trace the traffic is counted from.
         /// </summary>
         public void Dispose()
         {
             this.updateCheckTimer.Stop();
             this.Editor.Dispose();
             this.Logs.Dispose();
+            this.Traffic.Dispose();
         }
 
         public ConfigEditorViewModel Editor { get; }
@@ -378,6 +381,8 @@ namespace WinSW.Gui.ViewModels
         public WizardViewModel Wizard { get; }
 
         public RemoteViewModel Remote { get; }
+
+        public TrafficViewModel Traffic { get; }
 
         public RelayCommand OpenGuiUpdateCommand { get; }
 
@@ -1422,6 +1427,9 @@ namespace WinSW.Gui.ViewModels
                     case DesktopTasksViewModel tasks:
                         tasks.Deactivate();
                         break;
+                    case TrafficViewModel traffic:
+                        traffic.Deactivate();
+                        break;
                 }
 
                 switch (value)
@@ -1437,6 +1445,9 @@ namespace WinSW.Gui.ViewModels
                         break;
                     case DesktopTasksViewModel tasks:
                         tasks.Activate();
+                        break;
+                    case TrafficViewModel traffic:
+                        traffic.Activate();
                         break;
                 }
 

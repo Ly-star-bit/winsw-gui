@@ -1,0 +1,303 @@
+<UserControl
+    x:Class="WinSW.Gui.Views.TrafficView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:model="clr-namespace:WinSW.Gui.Model"
+    xmlns:vm="clr-namespace:WinSW.Gui.ViewModels"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DataContext="{d:DesignInstance Type=vm:TrafficViewModel}"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <Style x:Key="SumCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Padding" Value="16,12" />
+        </Style>
+
+        <Style x:Key="SumValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <Style x:Key="Figure" TargetType="TextBlock" BasedOn="{StaticResource Mono}">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!--
+            A column heading that sorts. Tag is whether the rows are in its order now, which shows
+            the arrow; CommandParameter is the TrafficColumn it stands for.
+        -->
+        <Style x:Key="SortHeading" TargetType="Button">
+            <Setter Property="Command" Value="{Binding SortCommand}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+            <Setter Property="ToolTip" Value="{DynamicResource M.Traffic.SortTip}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <!-- Transparent rather than none, so that the whole cell takes the click. -->
+                        <Border x:Name="Cell" Padding="0,8" Background="Transparent">
+                            <StackPanel HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Orientation="Horizontal">
+                                <TextBlock
+                                    Margin="0,0,4,0"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource AccentBrush}"
+                                    Visibility="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                            <Setter Property="Text" Value="&#xF19B;" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SortDescending}" Value="True">
+                                                    <Setter Property="Text" Value="&#xF148;" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock
+                                    x:Name="Caption"
+                                    VerticalAlignment="Center"
+                                    FontSize="{TemplateBinding FontSize}"
+                                    FontWeight="{TemplateBinding FontWeight}"
+                                    Foreground="{TemplateBinding Foreground}"
+                                    Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Caption" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Caption" Property="TextDecorations" Value="Underline" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            The columns are written out twice, here and over the heading, and have to agree. The
+            figures give way first, down to the widest one there is ("999.9 KB/s"), and stop growing
+            where more would only move them apart; the name takes the rest.
+        -->
+        <DataTemplate x:Key="TrafficRow" DataType="{x:Type model:ServiceTraffic}">
+            <Border Padding="16,9" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,0,1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                        <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                        <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                        <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                        <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel Grid.Column="0" Margin="0,0,8,0" ToolTip="{Binding ServiceName}">
+                        <Ellipse Margin="0,0,12,0" DockPanel.Dock="Left">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse" BasedOn="{StaticResource HealthDot}">
+                                    <Setter Property="Fill" Value="{DynamicResource HealthStoppedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource HealthRunningBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <StackPanel>
+                            <TextBlock Foreground="{DynamicResource TextPrimaryBrush}" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource Mono}" Text="{Binding ServiceName}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <TextBlock Grid.Column="1" Style="{StaticResource Figure}" Text="{Binding SendRateText}" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource Figure}" Text="{Binding ReceiveRateText}" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource Figure}" Text="{Binding SentText}" />
+                    <TextBlock Grid.Column="4" Style="{StaticResource Figure}" Text="{Binding ReceivedText}" />
+                    <TextBlock Grid.Column="5" Foreground="{DynamicResource TextPrimaryBrush}" Style="{StaticResource Figure}" Text="{Binding TotalText}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="28,24,28,20" Style="{StaticResource PageRoot}">
+        <Grid.RenderTransform>
+            <TranslateTransform />
+        </Grid.RenderTransform>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{DynamicResource M.Nav.Traffic}" />
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource PageSubtitle}" Text="{DynamicResource M.Traffic.Subtitle}" />
+        </StackPanel>
+
+        <!-- In place of the figures: this user may not trace, and there are none. -->
+        <Border Grid.Row="1" MaxWidth="560" Padding="24" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource Card}" Visibility="{Binding NeedsAdministrator, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock HorizontalAlignment="Left" FontSize="34" Style="{StaticResource Icon}" Text="&#xF6BE;" />
+                <TextBlock Margin="0,12,0,4" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Text="{DynamicResource M.Traffic.AdminTitle}" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource PageSubtitle}" Text="{DynamicResource M.Traffic.AdminBody}" />
+                <Button
+                    Margin="0,16,0,0"
+                    Padding="14,8"
+                    HorizontalAlignment="Left"
+                    Background="{DynamicResource AccentGradientBrush}"
+                    Command="{Binding DataContext.RestartElevatedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    Content="{DynamicResource M.Shell.RestartElevated}"
+                    Foreground="White" />
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Visibility="{Binding NeedsAdministrator, Converter={StaticResource InverseBoolToVisibility}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Every service together. The negative margin takes back the last card's gap. -->
+            <UniformGrid Grid.Row="0" Margin="0,0,-12,12" Columns="4" Rows="1">
+                <Border Margin="0,0,12,0" Style="{StaticResource SumCard}" ToolTip="{DynamicResource M.Traffic.AllTip}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource M.Traffic.SendRate}" />
+                        <TextBlock Style="{StaticResource SumValue}" Text="{Binding AllSendRateText}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="0,0,12,0" Style="{StaticResource SumCard}" ToolTip="{DynamicResource M.Traffic.AllTip}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource M.Traffic.ReceiveRate}" />
+                        <TextBlock Style="{StaticResource SumValue}" Text="{Binding AllReceiveRateText}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="0,0,12,0" Style="{StaticResource SumCard}" ToolTip="{DynamicResource M.Traffic.AllTip}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource M.Traffic.Sent}" />
+                        <TextBlock Style="{StaticResource SumValue}" Text="{Binding AllSentText}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="0,0,12,0" Style="{StaticResource SumCard}" ToolTip="{DynamicResource M.Traffic.AllTip}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource M.Traffic.Received}" />
+                        <TextBlock Style="{StaticResource SumValue}" Text="{Binding AllReceivedText}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Wrapped, for the width a server's 1024 px screen leaves beside the navigation rail. -->
+            <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+                <ui:TextBox
+                    Width="220"
+                    Margin="0,0,14,4"
+                    AutomationProperties.Name="{DynamicResource M.Ph.Search}"
+                    PlaceholderText="{DynamicResource M.Ph.Search}"
+                    Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
+                <CheckBox MinWidth="0" Margin="0,0,14,4" VerticalAlignment="Center" Content="{DynamicResource M.Traffic.IncludeLocal}" IsChecked="{Binding IncludeLocal}" ToolTip="{DynamicResource M.Traffic.IncludeLocalTip}" />
+                <Button Margin="0,0,8,4" Padding="12,6" Command="{Binding ResetCommand}" ToolTip="{DynamicResource M.Traffic.ResetTip}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Margin="0,0,8,0" Style="{StaticResource Icon}" Text="&#xF19F;" />
+                        <TextBlock Text="{DynamicResource M.Traffic.Reset}" />
+                    </StackPanel>
+                </Button>
+                <Button Margin="0,0,0,4" Padding="12,6" Command="{Binding StopCommand}" ToolTip="{DynamicResource M.Traffic.StopTip}" Visibility="{Binding IsCounting, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Margin="0,0,8,0" Style="{StaticResource Icon}" Text="&#xF72A;" />
+                        <TextBlock Text="{DynamicResource M.Traffic.Stop}" />
+                    </StackPanel>
+                </Button>
+                <Button Margin="0,0,0,4" Padding="12,6" Command="{Binding StartCommand}" ToolTip="{DynamicResource M.Traffic.StartTip}" Visibility="{Binding IsCounting, Converter={StaticResource InverseBoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Margin="0,0,8,0" Foreground="{DynamicResource HealthRunningBrush}" Style="{StaticResource Icon}" Text="&#xF605;" />
+                        <TextBlock Text="{DynamicResource M.Traffic.Start}" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+
+            <!-- Counting did not start, or was ended from outside. -->
+            <Border Grid.Row="2" Margin="0,0,0,12" Padding="14,10" Background="{DynamicResource DangerSoftBrush}" CornerRadius="8" Visibility="{Binding Problem, Converter={StaticResource StringToVisibility}}">
+                <DockPanel>
+                    <TextBlock Margin="0,0,10,0" DockPanel.Dock="Left" Foreground="{DynamicResource HealthBrokenBrush}" Style="{StaticResource Icon}" Text="&#xF869;" />
+                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Text="{Binding Problem}" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Row="3" Padding="0" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- As wide as the rows are, which a scroll bar beside them narrows. -->
+                    <Border
+                        Grid.Row="0"
+                        Width="{Binding ViewportWidth, ElementName=RowsViewer}"
+                        Padding="16,2"
+                        HorizontalAlignment="Left"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                                <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                                <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                                <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                                <ColumnDefinition Width="*" MinWidth="76" MaxWidth="120" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" CommandParameter="Name" Content="{DynamicResource M.Traffic.Service}" HorizontalContentAlignment="Left" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=Name}" />
+                            <Button Grid.Column="1" CommandParameter="SendRate" Content="{DynamicResource M.Traffic.SendRate}" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=SendRate}" />
+                            <Button Grid.Column="2" CommandParameter="ReceiveRate" Content="{DynamicResource M.Traffic.ReceiveRate}" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=ReceiveRate}" />
+                            <Button Grid.Column="3" CommandParameter="Sent" Content="{DynamicResource M.Traffic.Sent}" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=Sent}" />
+                            <Button Grid.Column="4" CommandParameter="Received" Content="{DynamicResource M.Traffic.Received}" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=Received}" />
+                            <Button Grid.Column="5" CommandParameter="Total" Content="{DynamicResource M.Traffic.Total}" Style="{StaticResource SortHeading}" Tag="{Binding SortColumn, Converter={StaticResource EqualityToBoolean}, ConverterParameter=Total}" />
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer x:Name="RowsViewer" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl AutomationProperties.Name="{DynamicResource M.Nav.Traffic}" ItemTemplate="{StaticResource TrafficRow}" ItemsSource="{Binding Rows}" />
+                    </ScrollViewer>
+
+                    <TextBlock
+                        Grid.Row="1"
+                        Margin="16"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource PageSubtitle}"
+                        Text="{Binding EmptyText}"
+                        Visibility="{Binding EmptyText, Converter={StaticResource StringToVisibility}}" />
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Row="4" Margin="0,12,0,0">
+                <TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding StatusText}" Visibility="{Binding StatusText, Converter={StaticResource StringToVisibility}}" />
+                <TextBlock Margin="0,2,0,0" Style="{StaticResource PageSubtitle}" Text="{Binding OthersText}" ToolTip="{DynamicResource M.Traffic.OthersTip}" Visibility="{Binding OthersText, Converter={StaticResource StringToVisibility}}" />
+                <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource HealthPendingBrush}" Style="{StaticResource PageSubtitle}" Text="{DynamicResource M.Traffic.Dropped}" Visibility="{Binding HasDropped, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

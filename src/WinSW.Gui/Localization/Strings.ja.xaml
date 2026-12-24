@@ -958,4 +958,35 @@
     <sys:String x:Key="M.Proxy.TestRefused">{0} は応答しましたが、{1} まで要求を運べませんでした: {2}</sys:String>
     <sys:String x:Key="M.Proxy.TestHint">現在サインインしているアカウントでテストします。サービスは通常別のアカウントで動き、ネットワークが異なることがあります。直接接続リストはこのテストには適用されず、要求は必ずプロキシを通ります。</sys:String>
 
+    <!-- The Traffic page: what each service sends and receives. Since: {0} when counting began. Stopped: {0} {1} from when to when. Others: {0} {1} amounts sent and received by everything that is no service. StartFailed: {0} Windows' own reason. -->
+    <sys:String x:Key="M.Nav.Traffic">通信量</sys:String>
+    <sys:String x:Key="M.Nav.TrafficSub">サービス別の送受信</sys:String>
+    <sys:String x:Key="M.Traffic.Subtitle">各サービス（サービスが起動したプログラムをすべて含む）がネットワークで送受信したデータ量です。このページを最初に開いたときに集計を始め、ほかのページに移動してもトレイに格納しても、集計を停止するかコンソールを終了するまで続けます。</sys:String>
+    <sys:String x:Key="M.Traffic.Service">サービス</sys:String>
+    <sys:String x:Key="M.Traffic.SendRate">送信速度</sys:String>
+    <sys:String x:Key="M.Traffic.ReceiveRate">受信速度</sys:String>
+    <sys:String x:Key="M.Traffic.Sent">送信量</sys:String>
+    <sys:String x:Key="M.Traffic.Received">受信量</sys:String>
+    <sys:String x:Key="M.Traffic.Total">合計</sys:String>
+    <sys:String x:Key="M.Traffic.SortTip">この列で並べ替えます。もう一度クリックすると逆順になります。</sys:String>
+    <sys:String x:Key="M.Traffic.AllTip">全サービスの合計です。検索ボックスの内容には左右されません。</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocal">このマシン内の通信を含める</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocalTip">このマシンのプログラム同士が 127.0.0.1 や自身のアドレスで行う通信はネットワークカードを通らないため、既定では含めません。たとえば、Web サーバーが背後のプログラムへ要求を渡す通信です。両方を常に分けて集計しているので、いつでも切り替えられます。</sys:String>
+    <sys:String x:Key="M.Traffic.Reset">リセット</sys:String>
+    <sys:String x:Key="M.Traffic.ResetTip">すべての累計をゼロに戻し、集計を続けます。</sys:String>
+    <sys:String x:Key="M.Traffic.Start">集計を開始</sys:String>
+    <sys:String x:Key="M.Traffic.StartTip">ゼロから集計します。</sys:String>
+    <sys:String x:Key="M.Traffic.Stop">集計を停止</sys:String>
+    <sys:String x:Key="M.Traffic.StopTip">集計を停止します。次に集計を始めるまで、数値はこのページに残ります。</sys:String>
+    <sys:String x:Key="M.Traffic.Since">{0} から集計しています。</sys:String>
+    <sys:String x:Key="M.Traffic.Stopped">停止しました。集計期間: {0} ～ {1}。</sys:String>
+    <sys:String x:Key="M.Traffic.Others">このマシンのほかのプログラム: 送信 {0}、受信 {1}。</sys:String>
+    <sys:String x:Key="M.Traffic.OthersTip">サービスの数値が小さすぎると思われるときはここを確認してください。HTTP.sys を使うプログラム（.NET の HttpListener など）やファイル共有の通信は Windows 自身が送受信します。また、数秒しか動かなかったプログラムは、どのサービスのものか判別できないことがあります。</sys:String>
+    <sys:String x:Key="M.Traffic.Dropped">イベントの発生が速すぎて読み取りが追いつかず、一部が失われました。そのため、これらの数値は実際より小さくなっています。</sys:String>
+    <sys:String x:Key="M.Traffic.AdminTitle">通信量の集計には管理者権限が必要です</sys:String>
+    <sys:String x:Key="M.Traffic.AdminBody">Windows はプログラムごとの通信量を記録していません。カーネルのネットワークイベントから集計しますが、これを読み取れるのは管理者か Performance Log Users グループのメンバーだけです。コンソールを管理者として再起動してから、このページをもう一度開いてください。</sys:String>
+    <sys:String x:Key="M.Traffic.StartFailed">集計を開始できませんでした: {0}</sys:String>
+    <sys:String x:Key="M.Traffic.Ended">別のプログラムによって集計が終了しました。たとえば、もう一つのコンソールが集計を始めた場合です。表示しているのは、それまでの数値です。</sys:String>
+    <sys:String x:Key="M.Traffic.NoMatch">検索に一致するサービスはありません。</sys:String>
+
 </ResourceDictionary>

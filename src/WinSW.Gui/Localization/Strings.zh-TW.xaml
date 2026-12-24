@@ -958,4 +958,35 @@
     <sys:String x:Key="M.Proxy.TestRefused">{0} 有回應，但沒能把請求送到 {1}：{2}</sys:String>
     <sys:String x:Key="M.Proxy.TestHint">以你目前登入的帳戶測試。服務通常跑在另一個帳戶下，那邊的網路可能不同。直連名單不參與測試：無論目標是什麼，請求都走代理。</sys:String>
 
+    <!-- The Traffic page: what each service sends and receives. Since: {0} when counting began. Stopped: {0} {1} from when to when. Others: {0} {1} amounts sent and received by everything that is no service. StartFailed: {0} Windows' own reason. -->
+    <sys:String x:Key="M.Nav.Traffic">流量</sys:String>
+    <sys:String x:Key="M.Nav.TrafficSub">各服務收發的資料</sys:String>
+    <sys:String x:Key="M.Traffic.Subtitle">每個服務（包括它啟動的所有程式）在網路上傳送和接收的資料量。第一次開啟本頁時開始統計，切換到其他頁面或收進系統匣後仍會繼續，直到停止統計或結束主控台。</sys:String>
+    <sys:String x:Key="M.Traffic.Service">服務</sys:String>
+    <sys:String x:Key="M.Traffic.SendRate">傳送速率</sys:String>
+    <sys:String x:Key="M.Traffic.ReceiveRate">接收速率</sys:String>
+    <sys:String x:Key="M.Traffic.Sent">已傳送</sys:String>
+    <sys:String x:Key="M.Traffic.Received">已接收</sys:String>
+    <sys:String x:Key="M.Traffic.Total">合計</sys:String>
+    <sys:String x:Key="M.Traffic.SortTip">依此欄排序，再按一次反轉順序。</sys:String>
+    <sys:String x:Key="M.Traffic.AllTip">所有服務合計，不受搜尋框影響。</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocal">計入本機內部通訊</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocalTip">本機上的程式透過 127.0.0.1 或本機自己的位址互相通訊時不經過網路卡，預設不計入，例如 Web 伺服器把請求轉給後面的程式。兩部分一直分開統計，可以隨時切換。</sys:String>
+    <sys:String x:Key="M.Traffic.Reset">歸零</sys:String>
+    <sys:String x:Key="M.Traffic.ResetTip">所有累計從零重新開始，統計不中斷。</sys:String>
+    <sys:String x:Key="M.Traffic.Start">開始統計</sys:String>
+    <sys:String x:Key="M.Traffic.StartTip">從零開始統計。</sys:String>
+    <sys:String x:Key="M.Traffic.Stop">停止統計</sys:String>
+    <sys:String x:Key="M.Traffic.StopTip">停止統計，已有的數字保留在本頁，直到重新開始統計。</sys:String>
+    <sys:String x:Key="M.Traffic.Since">從 {0} 開始統計。</sys:String>
+    <sys:String x:Key="M.Traffic.Stopped">已停止。統計時段：{0} 至 {1}。</sys:String>
+    <sys:String x:Key="M.Traffic.Others">本機其他程式：傳送 {0}，接收 {1}。</sys:String>
+    <sys:String x:Key="M.Traffic.OthersTip">某個服務的數字明顯偏小時，可以看看這裡：使用 HTTP.sys 的程式（例如 .NET 的 HttpListener）和存取檔案共用的流量由 Windows 自己收發；只執行了幾秒的程式，也不一定能認出屬於哪個服務。</sys:String>
+    <sys:String x:Key="M.Traffic.Dropped">事件來得太快，來不及讀取，有一部分遺失了，因此這些數字比實際偏小。</sys:String>
+    <sys:String x:Key="M.Traffic.AdminTitle">統計流量需要系統管理員權限</sys:String>
+    <sys:String x:Key="M.Traffic.AdminBody">Windows 不保存每個程式的流量，只能根據核心的網路事件來統計，而讀取這些事件需要系統管理員權限，或屬於 Performance Log Users 群組。請以系統管理員身分重新啟動主控台，再開啟本頁。</sys:String>
+    <sys:String x:Key="M.Traffic.StartFailed">無法開始統計：{0}</sys:String>
+    <sys:String x:Key="M.Traffic.Ended">統計被其他程式中止，例如另一個主控台也開始了統計。顯示的是中止前的數字。</sys:String>
+    <sys:String x:Key="M.Traffic.NoMatch">沒有符合搜尋條件的服務。</sys:String>
+
 </ResourceDictionary>

@@ -221,6 +221,7 @@ namespace WinSW.Gui
                     LogViewerViewModel => new LogViewerView(),
                     WizardViewModel => new WizardView(),
                     RemoteViewModel => new RemoteView(),
+                    TrafficViewModel => new TrafficView(),
 
                     // The settings page edits the shell's own preferences, so it binds to the shell.
                     ShellViewModel => new SettingsView(),

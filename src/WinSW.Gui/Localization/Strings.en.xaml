@@ -969,4 +969,35 @@
     <sys:String x:Key="M.Proxy.TestRefused">{0} answered, but did not carry the request to {1}: {2}</sys:String>
     <sys:String x:Key="M.Proxy.TestHint">Tested as the account you are signed in with. A service usually runs as another one, whose network can differ. The direct list is not applied: the request goes through the proxy whatever the target.</sys:String>
 
+    <!-- The Traffic page: what each service sends and receives. Since: {0} when counting began. Stopped: {0} {1} from when to when. Others: {0} {1} amounts sent and received by everything that is no service. StartFailed: {0} Windows' own reason. -->
+    <sys:String x:Key="M.Nav.Traffic">Traffic</sys:String>
+    <sys:String x:Key="M.Nav.TrafficSub">Network use by service</sys:String>
+    <sys:String x:Key="M.Traffic.Subtitle">What each service, with every program it started, sends and receives over the network. Counting starts when this page is first opened and goes on behind other pages and in the tray, until it is stopped or the console exits.</sys:String>
+    <sys:String x:Key="M.Traffic.Service">Service</sys:String>
+    <sys:String x:Key="M.Traffic.SendRate">Sending</sys:String>
+    <sys:String x:Key="M.Traffic.ReceiveRate">Receiving</sys:String>
+    <sys:String x:Key="M.Traffic.Sent">Sent</sys:String>
+    <sys:String x:Key="M.Traffic.Received">Received</sys:String>
+    <sys:String x:Key="M.Traffic.Total">Total</sys:String>
+    <sys:String x:Key="M.Traffic.SortTip">Sort by this column; click again to reverse the order.</sys:String>
+    <sys:String x:Key="M.Traffic.AllTip">All services together, whatever the search box shows.</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocal">Include traffic within this machine</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocalTip">Programs on this machine talking to each other, over 127.0.0.1 or its own address, use no network card and are left out: a web server passing requests on to the program behind it, for example. Both are counted throughout, so this can be switched at any time.</sys:String>
+    <sys:String x:Key="M.Traffic.Reset">Reset</sys:String>
+    <sys:String x:Key="M.Traffic.ResetTip">Starts every sum over from zero and goes on counting.</sys:String>
+    <sys:String x:Key="M.Traffic.Start">Start counting</sys:String>
+    <sys:String x:Key="M.Traffic.StartTip">Counts from zero.</sys:String>
+    <sys:String x:Key="M.Traffic.Stop">Stop counting</sys:String>
+    <sys:String x:Key="M.Traffic.StopTip">Stops counting. The sums stay on this page until counting starts again.</sys:String>
+    <sys:String x:Key="M.Traffic.Since">Counting since {0}.</sys:String>
+    <sys:String x:Key="M.Traffic.Stopped">Stopped. Counted from {0} to {1}.</sys:String>
+    <sys:String x:Key="M.Traffic.Others">Everything else on this machine: {0} sent, {1} received.</sys:String>
+    <sys:String x:Key="M.Traffic.OthersTip">Look here when a service's figure seems too small. Windows itself carries the traffic of programs built on HTTP.sys (.NET's HttpListener, for one) and of file shares, and a program that ran for no more than a few seconds cannot always be told to be a service's.</sys:String>
+    <sys:String x:Key="M.Traffic.Dropped">Events came in faster than they could be read and some were lost, so these figures are lower than the real ones.</sys:String>
+    <sys:String x:Key="M.Traffic.AdminTitle">Counting traffic needs administrator rights</sys:String>
+    <sys:String x:Key="M.Traffic.AdminBody">Windows keeps no traffic figures per program. They are counted from the kernel's network events, which only an administrator or a member of the Performance Log Users group may read. Restart the console as administrator, then open this page again.</sys:String>
+    <sys:String x:Key="M.Traffic.StartFailed">Counting could not start: {0}</sys:String>
+    <sys:String x:Key="M.Traffic.Ended">Counting was ended by another program, such as a second console that started counting. The figures are those up to then.</sys:String>
+    <sys:String x:Key="M.Traffic.NoMatch">No service matches the search.</sys:String>
+
 </ResourceDictionary>
