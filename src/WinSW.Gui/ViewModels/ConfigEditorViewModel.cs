@@ -833,6 +833,7 @@ namespace WinSW.Gui.ViewModels
                     : Localizer.Format("M.Editor.SavedApply", path);
                 this.Toast?.Invoke(Localizer.Format("M.Editor.Saved", Path.GetFileName(path)), false);
                 this.Saved?.Invoke(path);
+                this.WarnIfIdDiffers();
                 return;
             }
             catch (UnauthorizedAccessException)
@@ -875,6 +876,7 @@ namespace WinSW.Gui.ViewModels
 
                 this.StatusMessage = Localizer.Format("M.Editor.SavedElevated", path);
                 this.Saved?.Invoke(path);
+                this.WarnIfIdDiffers();
             }
             else
             {
@@ -882,6 +884,22 @@ namespace WinSW.Gui.ViewModels
                     ? Localizer.Get("M.Editor.ElevatedSaveDeclined")
                     : result.Error ?? Localizer.Format("M.Editor.WriteFailed", path, string.Empty);
             }
+        }
+
+        /// <summary>
+        /// Says so when the configuration no longer names the service it is installed as: saved like
+        /// that, the wrapper looks for a service of the new name. See <see cref="ServiceByName"/>.
+        /// </summary>
+        private bool WarnIfIdDiffers()
+        {
+            if (this.installedService is not { } entry || !ServiceByName.Differ(ServiceByName.DeclaredIdOf(this.Model), entry.ServiceName))
+            {
+                return false;
+            }
+
+            this.StatusMessage = Localizer.Format("M.Dash.IdDiffers", this.Model.Id, entry.ServiceName);
+            this.Toast?.Invoke(this.StatusMessage, true);
+            return true;
         }
 
         private async Task ApplyToServiceAsync()
@@ -904,6 +922,11 @@ namespace WinSW.Gui.ViewModels
                 {
                     return;
                 }
+            }
+
+            if (this.WarnIfIdDiffers())
+            {
+                return;
             }
 
             this.StatusMessage = Localizer.Format("M.Editor.Applying", entry.ServiceName);

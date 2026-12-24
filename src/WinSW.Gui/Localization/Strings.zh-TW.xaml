@@ -177,6 +177,13 @@
     <sys:String x:Key="M.Dash.UninstallTitle">解除安裝此服務？</sys:String>
     <sys:String x:Key="M.Dash.UninstallBody">「{0}」將從服務控制管理員中移除。設定檔和記錄會保留在磁碟上。</sys:String>
     <sys:String x:Key="M.Dash.UninstallAction">解除安裝</sys:String>
+    <sys:String x:Key="M.Dash.UninstallRunningBody">「{0}」仍在執行：會先停止它，再從服務控制管理員中移除。設定檔和記錄會保留在磁碟上。</sys:String>
+    <sys:String x:Key="M.Dash.Uninstalling">正在解除安裝「{0}」…</sys:String>
+    <sys:String x:Key="M.Dash.Uninstalled">「{0}」已解除安裝。</sys:String>
+    <sys:String x:Key="M.Dash.UninstallDependents">「{0}」沒有解除安裝：有相依於它的服務仍在執行，無法停止它。請先停止這些服務：{1}。</sys:String>
+    <sys:String x:Key="M.Dash.UninstallHeldOpen">「{0}」已停止並標記為刪除，但有程式仍開啟著它。關閉系統的「服務」視窗（services.msc）和工作管理員後，它會自動消失。</sys:String>
+    <sys:String x:Key="M.Dash.UninstallStillRunning">「{0}」已標記為刪除，但尚未停止。停止後會自動移除。</sys:String>
+    <sys:String x:Key="M.Dash.IdDiffers">設定檔中的服務 ID 是「{0}」，但此服務是以「{1}」安裝的。包裝器依設定檔中的 ID 尋找服務，因此啟動、重新啟動、套用設定會找不到它，或動到另一個服務，已停用這些操作。請將設定檔中的 ID 改回「{1}」；若要更換 ID，請先解除安裝，再以新 ID 安裝。停止和解除安裝可正常使用。</sys:String>
     <sys:String x:Key="M.Dash.Scanning">正在掃描已安裝的服務…</sys:String>
     <sys:String x:Key="M.Dash.NoneFound">本機沒有安裝由 WinSW 託管的服務。</sys:String>
     <sys:String x:Key="M.Dash.Found">找到 {0} 個 WinSW 託管的服務。</sys:String>
@@ -341,6 +348,7 @@
     <sys:String x:Key="M.LastStop.Environment">服務執行環境檢查</sys:String>
     <!-- Recovery (the Recovery tab of services.msc) on the Services page: the state while Windows is about to restart a failed service, the "On failure" row, and Stop restarting / Restore start type, which set the start type through sc.exe. M.Dash.Recovery.* are the pieces the row is built from: {0} in Restart/Reboot/RunCommand and {1} in Reset are durations; Next joins two steps; Every/ThenEvery wrap the last step, which repeats. -->
     <sys:String x:Key="M.Status.Restarting">等待自動重新啟動</sys:String>
+    <sys:String x:Key="M.Status.MarkedForDeletion">待刪除</sys:String>
     <sys:String x:Key="M.Dash.OnFailure">失敗時</sys:String>
     <sys:String x:Key="M.Dash.RecoveryDiffers">與設定檔不一致，檔案中是：{0}。執行「套用設定」即依檔案設定。</sys:String>
     <sys:String x:Key="M.Dash.RecoveryRestarting">它因錯誤而停止，Windows 服務復原即將再次啟動它。只要一直失敗，就會一直被重新啟動。</sys:String>
@@ -536,6 +544,8 @@
     <sys:String x:Key="M.Attention.RecentStops">最近幾分鐘內意外停止了 {0} 次。</sys:String>
     <sys:String x:Key="M.Attention.ExitCode">已停止，結束代碼 {0}。{1}</sys:String>
     <sys:String x:Key="M.Attention.AutomaticStopped">啟動類型為自動，但目前已停止。</sys:String>
+    <sys:String x:Key="M.Attention.IdDiffers">設定檔中的服務 ID 是「{0}」，與安裝時不一致。</sys:String>
+    <sys:String x:Key="M.Attention.MarkedForDeletion">已解除安裝，但 Windows 尚未移除它：須等它停止，且沒有程式（如 services.msc、工作管理員）開啟著它。</sys:String>
     <sys:String x:Key="M.Sched.Label">定時重新啟動</sys:String>
     <sys:String x:Key="M.Sched.Off">關閉</sys:String>
     <sys:String x:Key="M.Sched.Daily">每天</sys:String>

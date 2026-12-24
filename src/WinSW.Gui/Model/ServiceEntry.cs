@@ -47,6 +47,12 @@ namespace WinSW.Gui.Model
 
         /// <summary>Set to start automatically, and stopped.</summary>
         AutomaticButStopped = 32,
+
+        /// <summary>The configuration names another service than this one: <see cref="ServiceEntry.IdDiffers"/>.</summary>
+        IdDiffers = 64,
+
+        /// <summary>Removed, but not gone: <see cref="ServiceEntry.IsMarkedForDeletion"/>.</summary>
+        MarkedForDeletion = 128,
     }
 
     /// <summary>
@@ -91,6 +97,8 @@ namespace WinSW.Gui.Model
         private int crashCount;
         private string group = string.Empty;
         private string? executablePath;
+        private string? declaredId;
+        private bool markedForDeletion;
         private ImmutableArray<Services.ProcessMark> rememberedProcesses = ImmutableArray<Services.ProcessMark>.Empty;
         private Services.StrayFinding? strayProcess;
         private Services.StrayFinding? strayCandidate;
@@ -299,6 +307,8 @@ namespace WinSW.Gui.Model
             this.DependsOn = other.DependsOn;
             this.DependedBy = other.DependedBy;
             this.Problem = other.Problem;
+            this.DeclaredId = other.DeclaredId;
+            this.IsMarkedForDeletion = other.IsMarkedForDeletion;
         }
 
         // Recovery -------------------------------------------------------------
@@ -359,7 +369,7 @@ namespace WinSW.Gui.Model
         /// A failure would have Windows start the service again, and nothing stops it doing so yet:
         /// "Stop restarting" has something to stop.
         /// </summary>
-        public bool CanStopRestarting => this.recovery?.Restarts == true && this.startType != ServiceStartMode.Disabled;
+        public bool CanStopRestarting => this.recovery?.Restarts == true && this.startType != ServiceStartMode.Disabled && !this.markedForDeletion;
 
         /// <summary>
         /// Stopped by a failure Windows answers with a restart, and the restart is not overdue yet:
@@ -851,6 +861,57 @@ namespace WinSW.Gui.Model
         public bool HasProblem => !string.IsNullOrEmpty(this.problem);
 
         /// <summary>
+        /// The service ID in the configuration file as it is now, which is the service the wrapper's
+        /// commands act on; null when it cannot be told. See <see cref="Services.ServiceByName"/>.
+        /// </summary>
+        public string? DeclaredId
+        {
+            get => this.declaredId;
+            set
+            {
+                if (this.Set(ref this.declaredId, value))
+                {
+                    this.Raise(nameof(this.IdDiffers));
+                    this.Raise(nameof(this.IdDiffersText));
+                    this.RaiseAttention();
+                }
+            }
+        }
+
+        /// <summary>
+        /// The configuration's ID is not this service's name: it was edited after the service was
+        /// installed, and every command given to the wrapper would miss this service, or hit another.
+        /// </summary>
+        public bool IdDiffers => Services.ServiceByName.Differ(this.declaredId, this.ServiceName);
+
+        public string IdDiffersText => this.IdDiffers
+            ? Localizer.Format("M.Dash.IdDiffers", this.declaredId, this.ServiceName)
+            : string.Empty;
+
+        /// <summary>
+        /// The service has been removed, and Windows is waiting for it to stop, or for a program that
+        /// has it open to close it, before it goes. Until then it is listed and may be running, and
+        /// cannot be started or changed. Brought forward by each rescan.
+        /// </summary>
+        public bool IsMarkedForDeletion
+        {
+            get => this.markedForDeletion;
+            set
+            {
+                if (this.Set(ref this.markedForDeletion, value))
+                {
+                    this.Raise(nameof(this.Health));
+                    this.Raise(nameof(this.StatusText));
+                    this.Raise(nameof(this.IsStartable));
+                    this.Raise(nameof(this.CanStart));
+                    this.Raise(nameof(this.StartUnavailableTip));
+                    this.Raise(nameof(this.CanStopRestarting));
+                    this.RaiseAttention();
+                }
+            }
+        }
+
+        /// <summary>
         /// The group the dashboard files this service under, or empty. Kept by the console per
         /// user, not by the service; see <see cref="Services.AppSettings.ServiceGroups"/>.
         /// </summary>
@@ -1127,6 +1188,16 @@ namespace WinSW.Gui.Model
                     }
                 }
 
+                if (this.IdDiffers)
+                {
+                    reasons |= AttentionReasons.IdDiffers;
+                }
+
+                if (this.markedForDeletion)
+                {
+                    reasons |= AttentionReasons.MarkedForDeletion;
+                }
+
                 return reasons;
             }
         }
@@ -1180,6 +1251,16 @@ namespace WinSW.Gui.Model
                 lines.Add(format("M.Attention.AutomaticStopped", Array.Empty<object?>()));
             }
 
+            if (reasons.HasFlag(AttentionReasons.IdDiffers))
+            {
+                lines.Add(format("M.Attention.IdDiffers", new object?[] { this.declaredId }));
+            }
+
+            if (reasons.HasFlag(AttentionReasons.MarkedForDeletion))
+            {
+                lines.Add(format("M.Attention.MarkedForDeletion", Array.Empty<object?>()));
+            }
+
             return string.Join("\n", lines);
         }
 
@@ -1205,9 +1286,10 @@ namespace WinSW.Gui.Model
 
         /// <remarks>
         /// A service Windows is about to start again is Pending, not Stopped: it is on its way to a
-        /// state, as a service starting is, and the colour and the stopped count say so.
+        /// state, as a service starting is, and the colour and the stopped count say so. So is one
+        /// marked for deletion, running or not: on its way out.
         /// </remarks>
-        public ServiceHealth Health => this.problem != null ? ServiceHealth.Broken : this.restartingByRecovery ? ServiceHealth.Pending : this.status switch
+        public ServiceHealth Health => this.problem != null ? ServiceHealth.Broken : this.restartingByRecovery || this.markedForDeletion ? ServiceHealth.Pending : this.status switch
         {
             ServiceControllerStatus.Running => ServiceHealth.Running,
             ServiceControllerStatus.Stopped => ServiceHealth.Stopped,
@@ -1215,7 +1297,7 @@ namespace WinSW.Gui.Model
             _ => ServiceHealth.Pending,
         };
 
-        public string StatusText => this.restartingByRecovery ? Localizer.Get("M.Status.Restarting") : Localizer.Get(this.status switch
+        public string StatusText => this.markedForDeletion ? Localizer.Get("M.Status.MarkedForDeletion") : this.restartingByRecovery ? Localizer.Get("M.Status.Restarting") : Localizer.Get(this.status switch
         {
             ServiceControllerStatus.Running => "M.Status.Running",
             ServiceControllerStatus.Stopped => "M.Status.Stopped",
@@ -1239,6 +1321,7 @@ namespace WinSW.Gui.Model
             this.Raise(nameof(this.RecoveryText));
             this.Raise(nameof(this.RecoveryDifferenceText));
             this.Raise(nameof(this.StartUnavailableTip));
+            this.Raise(nameof(this.IdDiffersText));
             this.Raise(nameof(this.AttentionText));
             this.Raise(nameof(this.StartFindingsText));
 
@@ -1257,9 +1340,10 @@ namespace WinSW.Gui.Model
         /// <summary>
         /// Windows will start the service when asked. A disabled one it refuses with error 1058,
         /// whoever asks, so neither Start nor Restart is offered for it: a restart would stop a
-        /// running service and then fail to start it again.
+        /// running service and then fail to start it again. One marked for deletion is refused too,
+        /// with 1072, and would be gone once stopped.
         /// </summary>
-        public bool IsStartable => this.startType != ServiceStartMode.Disabled;
+        public bool IsStartable => this.startType != ServiceStartMode.Disabled && !this.markedForDeletion;
 
         public bool CanStart => this.status == ServiceControllerStatus.Stopped && this.IsStartable;
 
@@ -1267,7 +1351,9 @@ namespace WinSW.Gui.Model
         /// Why Start and Restart are not offered, for their tooltips; null, and so no tooltip,
         /// while nothing about the service itself stands in their way.
         /// </summary>
-        public string? StartUnavailableTip => this.IsStartable ? null : Localizer.Get("M.Dash.StartDisabledTip");
+        public string? StartUnavailableTip => this.IsStartable
+            ? null
+            : Localizer.Get(this.markedForDeletion ? "M.Attention.MarkedForDeletion" : "M.Dash.StartDisabledTip");
 
         public bool CanStop => this.status == ServiceControllerStatus.Running
             || this.status == ServiceControllerStatus.Paused;

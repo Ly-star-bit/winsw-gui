@@ -96,8 +96,18 @@ namespace WinSW.Gui.Services
         public static Task<CommandResult> InstallAsync(string wrapper, string configPath) =>
             RunAsync(wrapper, "install", Line("install", configPath), QuickTimeout);
 
-        public static Task<CommandResult> UninstallAsync(string wrapper, string configPath) =>
-            RunAsync(wrapper, "uninstall", Line("uninstall", configPath), DefaultTimeout);
+        /// <summary>
+        /// Removes a service by the name the service control manager knows it by, through sc.exe;
+        /// <see cref="ServiceByName"/> says why not through the wrapper, and is what waits for it to go.
+        /// </summary>
+        /// <param name="serviceName">The service's own name, not the configuration's ID.</param>
+        /// <param name="stopFirst">Ask it to stop first, and leave it installed if it refuses.</param>
+        public static Task<CommandResult> UninstallAsync(string serviceName, bool stopFirst) =>
+            RunByNameAsync(serviceName, "uninstall", stopFirst ? new[] { "stop", "delete" } : new[] { "delete" });
+
+        /// <summary>Asks a service to stop, by name, through sc.exe. Returns once the request is taken, not once it has stopped.</summary>
+        public static Task<CommandResult> StopByNameAsync(string serviceName) =>
+            RunByNameAsync(serviceName, "stop", "stop");
 
         public static Task<CommandResult> StartAsync(string wrapper, string configPath, TimeSpan? timeout = null) =>
             RunAsync(wrapper, "start", Line("start", configPath), timeout ?? DefaultTimeout);
@@ -338,9 +348,7 @@ namespace WinSW.Gui.Services
         /// </summary>
         internal static IReadOnlyList<string>? StartTypeSteps(string serviceName, string startType)
         {
-            if (startType is not ("disabled" or "auto" or "delayed-auto" or "demand")
-                || string.IsNullOrWhiteSpace(serviceName)
-                || serviceName.IndexOfAny(new[] { '"', '%', '\r', '\n' }) >= 0)
+            if (startType is not ("disabled" or "auto" or "delayed-auto" or "demand") || !IsUsableName(serviceName))
             {
                 return null;
             }
@@ -349,6 +357,26 @@ namespace WinSW.Gui.Services
             // not recognised.
             return new[] { $"sc.exe config {Quote(serviceName)} start= {startType}" };
         }
+
+        private static bool IsUsableName(string serviceName) =>
+            !string.IsNullOrWhiteSpace(serviceName) && serviceName.IndexOfAny(new[] { '"', '%', '\r', '\n' }) < 0;
+
+        /// <summary>
+        /// The script for sc.exe commands on one service, each run only if the one before it
+        /// succeeded, so that the exit code is the failed one's. Null for a name cmd would read
+        /// something into; see <see cref="StartTypeSteps"/>.
+        /// </summary>
+        internal static string? ByNameScript(string serviceName, params string[] commands) =>
+            IsUsableName(serviceName) ? string.Join(" && ", commands.Select(c => $"sc.exe {c} {Quote(serviceName)}")) : null;
+
+        /// <summary>
+        /// Runs sc.exe on one service, under the label of the wrapper command it stands in for:
+        /// sc.exe exits with the Windows error code too, so the two are described alike.
+        /// </summary>
+        private static Task<CommandResult> RunByNameAsync(string serviceName, string label, params string[] commands) =>
+            ByNameScript(serviceName, commands) is { } script
+                ? RunElevatedAsync("cmd.exe", $"/d /c \"{script}\"", Environment.SystemDirectory, QuickTimeout, label)
+                : Task.FromResult(CommandResult.Failed(Localizer.Format("M.Cli.NameNotUsable", serviceName)));
 
         /// <summary>
         /// The most a chained script may be, in characters. cmd refuses a command line longer

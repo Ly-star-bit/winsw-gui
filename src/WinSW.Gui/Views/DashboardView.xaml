@@ -448,6 +448,44 @@
                                         </Grid>
                                     </Border>
 
+                                    <!-- Removed, but Windows has not let go of it yet -->
+                                    <Border
+                                        Margin="0,0,0,14"
+                                        Padding="12,10"
+                                        Background="{DynamicResource AccentSoftBrush}"
+                                        BorderBrush="{DynamicResource HealthPendingBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Visibility="{Binding IsMarkedForDeletion, Converter={StaticResource BoolToVisibility}}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource HealthPendingBrush}" Style="{StaticResource Icon}" Text="&#xF869;" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Text="{DynamicResource M.Attention.MarkedForDeletion}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- The configuration's ID was changed after the service was installed, so the wrapper's commands would miss it -->
+                                    <Border
+                                        Margin="0,0,0,14"
+                                        Padding="12,10"
+                                        Background="{DynamicResource DangerSoftBrush}"
+                                        BorderBrush="{DynamicResource HealthBrokenBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Visibility="{Binding IdDiffers, Converter={StaticResource BoolToVisibility}}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource HealthBrokenBrush}" Style="{StaticResource Icon}" Text="&#xF869;" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Text="{Binding IdDiffersText}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </Border>
+
                                     <!-- A run's program left running, whether the service is stopped or running again beside it, or its port held by another -->
                                     <Border
                                         Margin="0,0,0,14"

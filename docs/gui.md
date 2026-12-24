@@ -27,6 +27,13 @@ Across the pages:
 - **Careful stops.** `stop` and `restart` do not pass `--force`; if other services depend on
   the one being stopped, the GUI asks before stopping them too. A service that does not
   finish within its `stoptimeout` plus a margin is reported as stuck, with Terminate offered.
+- **Uninstall** stops a running service first, and leaves it installed if it refuses to stop.
+  Windows only marks a service for deletion while it is running or while a program such as
+  `services.msc` has it open; the row then reads *Marked for deletion* until it is gone.
+- **A changed ID is noticed.** The wrapper finds a service by the `<id>` in its configuration.
+  When that is no longer the name the service was installed under, the Services page says so and
+  refuses Start, Restart, Apply config and wrapper upgrades, which would miss the service or act
+  on another. Stop, Terminate and Uninstall go by the installed name and keep working.
 - **Background rescan** every 30 seconds picks up services installed by other tools.
 - **Notifications** when a service stops without the GUI having asked it to, optionally
   with the window minimised to the tray. *Start with Windows* (Settings) adds a per-user
@@ -348,7 +355,8 @@ which is why it is used instead of `winsw dev list`.
 
 The GUI runs as the invoking user (`asInvoker`). Browsing, reading configuration and tailing
 logs need no elevation. Each command that changes a service — install, uninstall, start, stop,
-restart, refresh, kill — re-launches the wrapper through ShellExecute with the `runas` verb,
+restart, refresh, kill — launches the wrapper, or `sc.exe` for an uninstall, through
+ShellExecute with the `runas` verb,
 so you see one UAC prompt per action. Start the GUI from an elevated prompt to avoid the
 prompts altogether; the rail shows which mode you are in.
 

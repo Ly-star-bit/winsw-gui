@@ -101,6 +101,27 @@ namespace WinSW.Gui.Services
             }
         }
 
+        /// <summary>
+        /// True only when the service control manager answers that there is no such service. A
+        /// connection that could not be made and a service that may not be asked are both false.
+        /// </summary>
+        internal static bool IsServiceMissing(IntPtr manager, string serviceName)
+        {
+            if (manager == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            IntPtr service = OpenServiceW(manager, serviceName, SERVICE_QUERY_STATUS);
+            if (service == IntPtr.Zero)
+            {
+                return Marshal.GetLastWin32Error() == ServiceByName.DoesNotExist;
+            }
+
+            CloseServiceHandle(service);
+            return false;
+        }
+
         /// <summary>ERROR_SERVICE_SPECIFIC_ERROR: the real code is in ServiceSpecificExitCode.</summary>
         internal const int ERROR_SERVICE_SPECIFIC_ERROR = 1066;
 

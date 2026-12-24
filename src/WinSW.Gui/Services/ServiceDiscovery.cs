@@ -161,6 +161,11 @@ namespace WinSW.Gui.Services
                         WrapperVersion = VersionOf(versions, wrapperPath),
                         ConfigWrittenAt = WrittenAt(configPath),
                         ExecutablePath = ExecutableOf(model, configPath),
+                        DeclaredId = ServiceByName.DeclaredIdOf(model),
+
+                        // Written by the service control manager when a service is removed while it
+                        // is still running or open, and gone with the whole key once it is not.
+                        IsMarkedForDeletion = key.GetValue("DeleteFlag") is int deleted && deleted != 0,
                         DependsOn = Names(() => controller.ServicesDependedOn),
                         DependedBy = Names(() => controller.DependentServices),
 
@@ -301,6 +306,13 @@ namespace WinSW.Gui.Services
         /// tick would be work for a value that changes only when the file is replaced.
         /// </summary>
         public static void RefreshWrapperVersion(ServiceEntry entry) => entry.WrapperVersion = ReadVersion(entry.WrapperPath);
+
+        /// <summary>
+        /// Re-reads the service ID in the entry's configuration file. For just before a command is
+        /// given to the wrapper, which goes by that ID: the rescan's may be half a minute old, and the
+        /// file is most likely to have been edited in the last of it.
+        /// </summary>
+        public static void RefreshDeclaredId(ServiceEntry entry) => entry.DeclaredId = ServiceByName.DeclaredIdOf(LoadConfiguration(entry.ConfigPath));
 
         /// <summary>The configuration file read into a model, or null when there is none or it cannot be read.</summary>
         private static ServiceConfigModel? LoadConfiguration(string? configPath)

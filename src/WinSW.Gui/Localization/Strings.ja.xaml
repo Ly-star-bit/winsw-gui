@@ -177,6 +177,13 @@
     <sys:String x:Key="M.Dash.UninstallTitle">このサービスをアンインストールしますか?</sys:String>
     <sys:String x:Key="M.Dash.UninstallBody">'{0}' はサービス コントロール マネージャーから削除されます。構成ファイルとログはディスクに残ります。</sys:String>
     <sys:String x:Key="M.Dash.UninstallAction">アンインストール</sys:String>
+    <sys:String x:Key="M.Dash.UninstallRunningBody">'{0}' は実行中です。先に停止してから、サービス コントロール マネージャーから削除します。構成ファイルとログはディスクに残ります。</sys:String>
+    <sys:String x:Key="M.Dash.Uninstalling">'{0}' をアンインストールしています…</sys:String>
+    <sys:String x:Key="M.Dash.Uninstalled">'{0}' をアンインストールしました。</sys:String>
+    <sys:String x:Key="M.Dash.UninstallDependents">'{0}' はアンインストールされていません。依存するサービスが実行中のため停止できません。先に次のサービスを停止してください: {1}</sys:String>
+    <sys:String x:Key="M.Dash.UninstallHeldOpen">'{0}' は停止して削除対象になりましたが、まだ開いているプログラムがあります。「サービス」ウィンドウ (services.msc) とタスク マネージャーを閉じると自動的に消えます。</sys:String>
+    <sys:String x:Key="M.Dash.UninstallStillRunning">'{0}' は削除対象になりましたが、まだ停止していません。停止すると自動的に削除されます。</sys:String>
+    <sys:String x:Key="M.Dash.IdDiffers">構成ファイルのサービス ID は '{0}' ですが、このサービスは '{1}' としてインストールされています。ラッパーは構成ファイルの ID でサービスを探すため、開始・再起動・構成の適用はこのサービスを見つけられないか、別のサービスを操作してしまうので、実行しません。構成ファイルの ID を '{1}' に戻してください。ID を変える場合は、先にアンインストールしてから新しい ID でインストールしてください。停止とアンインストールは通常どおり使えます。</sys:String>
     <sys:String x:Key="M.Dash.Scanning">インストール済みサービスをスキャン中…</sys:String>
     <sys:String x:Key="M.Dash.NoneFound">このマシンに WinSW 管理のサービスはインストールされていません。</sys:String>
     <sys:String x:Key="M.Dash.Found">WinSW 管理のサービスが {0} 件見つかりました。</sys:String>
@@ -341,6 +348,7 @@
     <sys:String x:Key="M.LastStop.Environment">サービス実行環境のチェック</sys:String>
     <!-- Recovery (the Recovery tab of services.msc) on the Services page: the state while Windows is about to restart a failed service, the "On failure" row, and Stop restarting / Restore start type, which set the start type through sc.exe. M.Dash.Recovery.* are the pieces the row is built from: {0} in Restart/Reboot/RunCommand and {1} in Reset are durations; Next joins two steps; Every/ThenEvery wrap the last step, which repeats. -->
     <sys:String x:Key="M.Status.Restarting">自動再起動待ち</sys:String>
+    <sys:String x:Key="M.Status.MarkedForDeletion">削除待ち</sys:String>
     <sys:String x:Key="M.Dash.OnFailure">失敗時の動作</sys:String>
     <sys:String x:Key="M.Dash.RecoveryDiffers">構成ファイルの内容と異なります。ファイルでは: {0}。「構成を適用」でファイルのとおりに設定されます。</sys:String>
     <sys:String x:Key="M.Dash.RecoveryRestarting">エラーで停止しました。Windows のサービスの回復がまもなく再び開始します。失敗が続く限り、再起動が繰り返されます。</sys:String>
@@ -536,6 +544,8 @@
     <sys:String x:Key="M.Attention.RecentStops">この数分間に {0} 回予期せず停止しました。</sys:String>
     <sys:String x:Key="M.Attention.ExitCode">終了コード {0} で停止しました。{1}</sys:String>
     <sys:String x:Key="M.Attention.AutomaticStopped">スタートアップの種類は自動ですが、停止しています。</sys:String>
+    <sys:String x:Key="M.Attention.IdDiffers">構成ファイルのサービス ID '{0}' が、インストール時のものと一致しません。</sys:String>
+    <sys:String x:Key="M.Attention.MarkedForDeletion">アンインストール済みですが、Windows はまだ削除していません。停止し、かつ開いているプログラム (services.msc、タスク マネージャーなど) がなくなると削除されます。</sys:String>
     <sys:String x:Key="M.Sched.Label">定期再起動</sys:String>
     <sys:String x:Key="M.Sched.Off">オフ</sys:String>
     <sys:String x:Key="M.Sched.Daily">毎日</sys:String>

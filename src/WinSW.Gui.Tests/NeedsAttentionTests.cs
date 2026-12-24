@@ -281,6 +281,8 @@ namespace WinSW.Gui.Tests
                 AttentionReasons.RecentStops,
                 AttentionReasons.StoppedWithError,
                 AttentionReasons.AutomaticButStopped,
+                AttentionReasons.IdDiffers,
+                AttentionReasons.MarkedForDeletion,
             };
 
             foreach (var language in Localizer.Languages)
@@ -334,6 +336,12 @@ namespace WinSW.Gui.Tests
                     break;
                 case AttentionReasons.AutomaticButStopped:
                     Read(entry, ServiceControllerStatus.Stopped, 0);
+                    break;
+                case AttentionReasons.IdDiffers:
+                    entry.DeclaredId = "renamed";
+                    break;
+                case AttentionReasons.MarkedForDeletion:
+                    entry.IsMarkedForDeletion = true;
                     break;
             }
 

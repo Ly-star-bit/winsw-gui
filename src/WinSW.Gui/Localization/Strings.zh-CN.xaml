@@ -177,6 +177,13 @@
     <sys:String x:Key="M.Dash.UninstallTitle">卸载此服务？</sys:String>
     <sys:String x:Key="M.Dash.UninstallBody">“{0}”将从服务控制管理器中移除。配置文件和日志会保留在磁盘上。</sys:String>
     <sys:String x:Key="M.Dash.UninstallAction">卸载</sys:String>
+    <sys:String x:Key="M.Dash.UninstallRunningBody">“{0}”还在运行：会先停止它，再从服务控制管理器中移除。配置文件和日志会保留在磁盘上。</sys:String>
+    <sys:String x:Key="M.Dash.Uninstalling">正在卸载“{0}”…</sys:String>
+    <sys:String x:Key="M.Dash.Uninstalled">“{0}”已卸载。</sys:String>
+    <sys:String x:Key="M.Dash.UninstallDependents">“{0}”没有卸载：有依赖它的服务还在运行，它停不下来。请先停止这些服务：{1}。</sys:String>
+    <sys:String x:Key="M.Dash.UninstallHeldOpen">“{0}”已停止并标记为删除，但有程序还开着它。关掉系统的“服务”窗口（services.msc）和任务管理器后，它会自动消失。</sys:String>
+    <sys:String x:Key="M.Dash.UninstallStillRunning">“{0}”已标记为删除，但还没有停下来。停下来后会自动移除。</sys:String>
+    <sys:String x:Key="M.Dash.IdDiffers">配置文件里的服务 ID 是“{0}”，但这个服务是以“{1}”安装的。包装器按配置里的 ID 找服务，所以启动、重启、应用配置会找不到它，或者动到另一个服务，已停用这些操作。请把配置里的 ID 改回“{1}”；想换 ID，请先卸载，再用新 ID 安装。停止和卸载可以正常使用。</sys:String>
     <sys:String x:Key="M.Dash.Scanning">正在扫描已安装的服务…</sys:String>
     <sys:String x:Key="M.Dash.NoneFound">本机没有安装由 WinSW 托管的服务。</sys:String>
     <sys:String x:Key="M.Dash.Found">找到 {0} 个 WinSW 托管的服务。</sys:String>
@@ -341,6 +348,7 @@
     <sys:String x:Key="M.LastStop.Environment">服务运行环境检查</sys:String>
     <!-- Recovery (the Recovery tab of services.msc) on the Services page: the state while Windows is about to restart a failed service, the "On failure" row, and Stop restarting / Restore start type, which set the start type through sc.exe. M.Dash.Recovery.* are the pieces the row is built from: {0} in Restart/Reboot/RunCommand and {1} in Reset are durations; Next joins two steps; Every/ThenEvery wrap the last step, which repeats. -->
     <sys:String x:Key="M.Status.Restarting">等待自动重启</sys:String>
+    <sys:String x:Key="M.Status.MarkedForDeletion">待删除</sys:String>
     <sys:String x:Key="M.Dash.OnFailure">失败时</sys:String>
     <sys:String x:Key="M.Dash.RecoveryDiffers">与配置文件不一致，文件中是：{0}。执行“应用配置”即按文件设置。</sys:String>
     <sys:String x:Key="M.Dash.RecoveryRestarting">它出错停止了，Windows 服务恢复即将再次启动它。只要一直失败，就会一直被重启。</sys:String>
@@ -536,6 +544,8 @@
     <sys:String x:Key="M.Attention.RecentStops">最近几分钟内意外停止了 {0} 次。</sys:String>
     <sys:String x:Key="M.Attention.ExitCode">已停止，退出码 {0}。{1}</sys:String>
     <sys:String x:Key="M.Attention.AutomaticStopped">启动类型为自动，但当前已停止。</sys:String>
+    <sys:String x:Key="M.Attention.IdDiffers">配置文件里的服务 ID 是“{0}”，与安装时的不一致。</sys:String>
+    <sys:String x:Key="M.Attention.MarkedForDeletion">已卸载，但 Windows 还没有移除它：要等它停止，并且没有程序（如 services.msc、任务管理器）开着它。</sys:String>
     <sys:String x:Key="M.Sched.Label">定时重启</sys:String>
     <sys:String x:Key="M.Sched.Off">关闭</sys:String>
     <sys:String x:Key="M.Sched.Daily">每天</sys:String>

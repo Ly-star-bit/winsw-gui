@@ -1176,6 +1176,12 @@ namespace WinSW.Gui.ViewModels
                     return;
                 }
 
+                // The task runs the wrapper's restart, which would fail every time with nobody there to see it.
+                if (this.RefuseForId(entry))
+                {
+                    return;
+                }
+
                 var schedule = new RestartSchedule(choice.Day, at);
                 logged = "schedule restart " + (choice.Day?.ToString() ?? "daily") + " " + at.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
                 result = await ScheduledRestart.SetAsync(entry.ServiceName, entry.WrapperPath, entry.ConfigPath, schedule).ConfigureAwait(true);
@@ -1440,13 +1446,17 @@ namespace WinSW.Gui.ViewModels
         }
 
         private Task StopAsync(ServiceEntry? entry, bool force) =>
-            this.RunAsync(entry, "stop", (w, c) => WinSwCli.StopAsync(w, c, force, this.TimeoutFor(c)));
+            this.RunAsync(entry, "stop", (w, c) => entry!.IdDiffers
+                ? ServiceByName.StopAsync(entry.ServiceName, this.TimeoutFor(c))
+                : WinSwCli.StopAsync(w, c, force, this.TimeoutFor(c)));
 
         private Task RestartAsync(ServiceEntry? entry, bool force) =>
             this.RunAsync(entry, "restart", (w, c) => WinSwCli.RestartAsync(w, c, force, this.TimeoutFor(c)));
 
         private Task KillAsync(ServiceEntry? entry) =>
-            this.RunAsync(entry, "dev kill", (w, c) => WinSwCli.KillAsync(w, c));
+            this.RunAsync(entry, "dev kill", (w, c) => entry!.IdDiffers
+                ? ServiceByName.KillAsync(entry.ServiceName, w)
+                : WinSwCli.KillAsync(w, c));
 
         /// <summary>Asks before terminating the selected service, and terminates that one whatever is selected by the answer.</summary>
         private void AskKill()
@@ -1473,9 +1483,94 @@ namespace WinSW.Gui.ViewModels
 
             this.Ask(
                 Localizer.Get("M.Dash.UninstallTitle"),
-                Localizer.Format("M.Dash.UninstallBody", entry.ServiceName),
+                Localizer.Format(entry.IsStopped ? "M.Dash.UninstallBody" : "M.Dash.UninstallRunningBody", entry.ServiceName),
                 Localizer.Get("M.Dash.UninstallAction"),
-                () => this.RunAsync(entry, "uninstall", (w, c) => WinSwCli.UninstallAsync(w, c)));
+                () => this.UninstallAsync(entry));
+        }
+
+        /// <summary>
+        /// Stops the service if it is running and removes it, by its own name, and says that it is
+        /// removed only once it is gone; see <see cref="ServiceByName"/>. Needs no configuration, so
+        /// a service that has lost its file can be removed here too.
+        /// </summary>
+        private async Task UninstallAsync(ServiceEntry entry)
+        {
+            string name = entry.ServiceName;
+            this.StatusMessage = Localizer.Format("M.Dash.Uninstalling", name);
+
+            var held = this.inFlight.Begin(OperationsInFlight.NamesFor("uninstall", entry, this.Services));
+            this.BeginBusy();
+            try
+            {
+                var stopTimeout = entry.ConfigPath is { } config ? this.TimeoutFor(config) : WinSwCli.DefaultTimeout;
+                var (result, presence) = await ServiceByName.UninstallAsync(name, stopTimeout).ConfigureAwait(true);
+                bool removed = result.Succeeded && presence == ServicePresence.Gone;
+
+                if (result.Succeeded && !removed)
+                {
+                    ActionLog.Record("uninstall", name, presence == ServicePresence.Active ? "marked for deletion, still running" : "marked for deletion, held open");
+                }
+                else
+                {
+                    ActionLog.Record("uninstall", name, result);
+                }
+
+                // First, because the rescan has a message of its own for a list that has changed.
+                await this.ReloadAsync(quiet: true).ConfigureAwait(true);
+
+                this.StatusMessage = result switch
+                {
+                    { Cancelled: true } => Localizer.Get("M.Common.ElevationDeclined"),
+                    { HasDependents: true } => Localizer.Format("M.Dash.UninstallDependents", name, entry.DependedByText),
+                    { Succeeded: false } => result.Error ?? Localizer.Format("M.Dash.Failed", "uninstall"),
+                    _ => Localizer.Format(
+                        presence switch
+                        {
+                            ServicePresence.Gone => "M.Dash.Uninstalled",
+                            ServicePresence.Stopped => "M.Dash.UninstallHeldOpen",
+                            _ => "M.Dash.UninstallStillRunning",
+                        },
+                        name),
+                };
+                this.Toast?.Invoke(this.StatusMessage, !removed && !result.Cancelled);
+
+                if (result.Succeeded && presence == ServicePresence.Active)
+                {
+                    this.Ask(
+                        Localizer.Get("M.Dash.TimeoutTitle"),
+                        Localizer.Format("M.Dash.TimeoutBody", "uninstall", name),
+                        Localizer.Get("M.Dash.TimeoutAction"),
+                        () => this.KillAsync(entry));
+                }
+            }
+            finally
+            {
+                held.Dispose();
+                this.EndBusy();
+                this.BurstPolling();
+            }
+        }
+
+        /// <summary>
+        /// Says why the wrapper cannot be given a command for one of <paramref name="entries"/>, whose
+        /// configuration names another service, and returns true; false when there is no such entry.
+        /// Reads the files again first: see <see cref="ServiceDiscovery.RefreshDeclaredId"/>.
+        /// </summary>
+        private bool RefuseForId(params ServiceEntry[] entries)
+        {
+            foreach (var entry in entries)
+            {
+                ServiceDiscovery.RefreshDeclaredId(entry);
+            }
+
+            if (Array.Find(entries, e => e.IdDiffers) is not { } differing)
+            {
+                return false;
+            }
+
+            this.StatusMessage = differing.IdDiffersText;
+            this.Toast?.Invoke(this.StatusMessage, true);
+            return true;
         }
 
         /// <summary>
@@ -1487,6 +1582,16 @@ namespace WinSW.Gui.ViewModels
             if (entry?.ConfigPath is null)
             {
                 this.StatusMessage = Localizer.Get("M.Dash.NoConfig");
+                return;
+            }
+
+            // The two that have a way to reach the service without the wrapper go on by its name.
+            if (label is "stop" or "dev kill")
+            {
+                ServiceDiscovery.RefreshDeclaredId(entry);
+            }
+            else if (this.RefuseForId(entry))
+            {
                 return;
             }
 
@@ -1505,20 +1610,30 @@ namespace WinSW.Gui.ViewModels
                 ActionLog.Record(label, entry.ServiceName, result);
                 started = result.Succeeded && (label is "start" or "restart");
 
+                // A service marked for deletion goes the moment it stops, and the wrapper, asking
+                // whether it has stopped yet, is told there is no such service. That is the stop
+                // having worked, not a service that was never installed.
+                bool gone = result.ExitCode == ServiceByName.DoesNotExist
+                    && await Task.Run(() => ServiceByName.Read(entry.ServiceName)).ConfigureAwait(true) == ServicePresence.Gone;
+                if (gone)
+                {
+                    await this.ReloadAsync(quiet: true).ConfigureAwait(true);
+                    if (label is "stop" or "dev kill")
+                    {
+                        result = CommandResult.Ok();
+                    }
+                }
+
                 this.StatusMessage = result switch
                 {
                     { Cancelled: true } => Localizer.Get("M.Common.ElevationDeclined"),
+                    { Succeeded: true } when gone => Localizer.Format("M.Dash.Uninstalled", entry.ServiceName),
                     { Succeeded: true } => Localizer.Format("M.Dash.Completed", label, entry.ServiceName),
                     _ => result.Error ?? Localizer.Format("M.Dash.Failed", label),
                 };
                 this.Toast?.Invoke(this.StatusMessage, !result.Succeeded && !result.Cancelled);
 
-                // An uninstall removes the entry entirely; anything else only moves its state.
-                if (label == "uninstall" && result.Succeeded)
-                {
-                    await this.ReloadAsync(quiet: false).ConfigureAwait(true);
-                }
-                else
+                if (!gone)
                 {
                     // An upgrade replaced the wrapper's own file. The version was read once at
                     // discovery, so without this the panel keeps showing the version that has
@@ -1553,7 +1668,7 @@ namespace WinSW.Gui.ViewModels
                 // The two outcomes that deserve a follow-up question rather than a message. Both
                 // act on the entry this operation ran on: the selection may have moved to another
                 // service while it waited, and the answer is about the one the question names.
-                if (result.HasDependents && (label == "stop" || label == "restart"))
+                if (result.HasDependents && !entry.IdDiffers && (label == "stop" || label == "restart"))
                 {
                     this.Ask(
                         Localizer.Get("M.Dash.DependentsTitle"),
@@ -1880,6 +1995,11 @@ namespace WinSW.Gui.ViewModels
                 return;
             }
 
+            if (this.RefuseForId(chosen.ToArray()))
+            {
+                return;
+            }
+
             // Normally one prompt covers the whole batch. Past what cmd will accept on one
             // command line it cannot, and a second prompt appearing unannounced looks like
             // something has gone wrong, so the count is said up front instead.
@@ -2002,6 +2122,13 @@ namespace WinSW.Gui.ViewModels
             var group = this.Services
                 .Where(e => e.ConfigPath != null && string.Equals(e.WrapperPath, entry.WrapperPath, StringComparison.OrdinalIgnoreCase))
                 .ToList();
+
+            // The wrapper stops each of them by its configuration's ID, and one it cannot stop keeps
+            // the file locked.
+            if (this.RefuseForId(group.ToArray()))
+            {
+                return Task.CompletedTask;
+            }
 
             if (group.Count > 1)
             {
