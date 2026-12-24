@@ -139,6 +139,7 @@ namespace WinSW.Gui.ViewModels
             this.Remote = new RemoteViewModel();
             this.Traffic = new TrafficViewModel { Services = this.Dashboard.Services };
             this.Logs.Services = this.Dashboard.Services;
+            this.Dashboard.PropertyChanged += this.OnDashboardScanned;
 
             // The settings page binds to this shell itself; its DataTemplate maps ShellViewModel → SettingsView.
             // The glyphs are escapes rather than literal characters: they live in the Unicode
@@ -370,6 +371,16 @@ namespace WinSW.Gui.ViewModels
             this.Editor.Dispose();
             this.Logs.Dispose();
             this.Traffic.Dispose();
+        }
+
+        /// <summary>The services are known for the first time: traffic that is being recorded goes on being.</summary>
+        private void OnDashboardScanned(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(DashboardViewModel.IsScanning) && !this.Dashboard.IsScanning)
+            {
+                this.Dashboard.PropertyChanged -= this.OnDashboardScanned;
+                this.Traffic.ResumeRecording();
+            }
         }
 
         public ConfigEditorViewModel Editor { get; }

@@ -41,6 +41,9 @@
     <SolidColorBrush x:Key="HealthBrokenBrush" Color="#FF4040" />
     <SolidColorBrush x:Key="HealthUnknownBrush" Color="#808080" />
 
+    <SolidColorBrush x:Key="TrafficReceiveBrush" Color="#40C8FF" />
+    <SolidColorBrush x:Key="TrafficSendBrush" Color="#FFB000" />
+
     <SolidColorBrush x:Key="LogErrorBrush" Color="#FF6060" />
     <SolidColorBrush x:Key="LogWarnBrush" Color="#FFFF00" />
     <SolidColorBrush x:Key="LogInfoBrush" Color="#FFFFFF" />

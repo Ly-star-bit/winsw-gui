@@ -149,6 +149,17 @@ namespace WinSW.Gui.Services
         public bool RemoteWrappersOnly { get; set; } = true;
 
         /// <summary>
+        /// Whether traffic is being recorded. True since counting was started: the console then
+        /// counts from its start on, without waiting for the Traffic page to be opened. False since
+        /// it was stopped: opening the page does not start it either. Null when it has never been
+        /// either, and opening the page starts it.
+        /// </summary>
+        public bool? TrafficRecording { get; set; }
+
+        /// <summary>The Traffic page lists programs that are no service's as well.</summary>
+        public bool TrafficPrograms { get; set; } = true;
+
+        /// <summary>
         /// Where new services are installed: one folder per service under this root, with a
         /// single wrapper shared from <c>bin</c>. Null means the default, which is
         /// <c>%ProgramData%\WinSW</c> — the place Windows sets aside for machine-wide

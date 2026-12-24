@@ -46,6 +46,13 @@
     <SolidColorBrush x:Key="HealthBrokenBrush" Color="#F87171" />
     <SolidColorBrush x:Key="HealthUnknownBrush" Color="#4B5162" />
 
+    <!--
+        The two lines of the traffic chart. Chosen to be told apart by colour-blind eyes and to
+        stand out from the card behind them, in each palette for its own card.
+    -->
+    <SolidColorBrush x:Key="TrafficReceiveBrush" Color="#338CED" />
+    <SolidColorBrush x:Key="TrafficSendBrush" Color="#E76624" />
+
     <!-- Log severity -->
     <SolidColorBrush x:Key="LogErrorBrush" Color="#FF8A8A" />
     <SolidColorBrush x:Key="LogWarnBrush" Color="#FFCE73" />

@@ -1,0 +1,96 @@
+using WinSW.Gui.Mvvm;
+using WinSW.Gui.Services;
+
+namespace WinSW.Gui.Model
+{
+    /// <summary>One row of the Traffic page: a service, or a program no service on the list started.</summary>
+    public sealed class TrafficItem : ObservableObject
+    {
+        private string displayName;
+        private string detail = string.Empty;
+        private string processes = string.Empty;
+        private bool isRunning;
+        private double sendRate;
+        private double receiveRate;
+        private TrafficBytes total;
+
+        public TrafficItem(TrafficKey key, string displayName)
+        {
+            this.Key = key;
+            this.displayName = displayName;
+        }
+
+        public TrafficKey Key { get; }
+
+        public string DisplayName
+        {
+            get => this.displayName;
+            set => this.Set(ref this.displayName, value);
+        }
+
+        /// <summary>The second line: a service's name in Windows, a program's process IDs.</summary>
+        public string Detail
+        {
+            get => this.detail;
+            set => this.Set(ref this.detail, value);
+        }
+
+        /// <summary>The row's tooltip: each of its processes with its rates now.</summary>
+        public string Processes
+        {
+            get => this.processes;
+            set => this.Set(ref this.processes, value);
+        }
+
+        public bool IsRunning
+        {
+            get => this.isRunning;
+            set => this.Set(ref this.isRunning, value);
+        }
+
+        /// <summary>Bytes a second: over the last reading, or on average over the time chosen.</summary>
+        public double SendRate => this.sendRate;
+
+        public double ReceiveRate => this.receiveRate;
+
+        /// <summary>Bytes since counting began, or in the time chosen.</summary>
+        public long Sent => this.total.Sent;
+
+        public long Received => this.total.Received;
+
+        public long Total => this.total.Total;
+
+        public string SendRateText => TrafficText.Rate(this.sendRate);
+
+        public string ReceiveRateText => TrafficText.Rate(this.receiveRate);
+
+        public string SentText => TrafficText.Size(this.total.Sent);
+
+        public string ReceivedText => TrafficText.Size(this.total.Received);
+
+        public string TotalText => TrafficText.Size(this.total.Total);
+
+        /// <param name="total">The sums shown.</param>
+        /// <param name="measured">What the rates are worked out from: the last reading's part of it, or all of it.</param>
+        /// <param name="seconds">The time that was counted over; zero when nothing is, and the rates with it.</param>
+        public void Update(TrafficBytes total, TrafficBytes measured, double seconds)
+        {
+            if (this.Set(ref this.sendRate, seconds > 0 ? measured.Sent / seconds : 0, nameof(this.SendRate)))
+            {
+                this.Raise(nameof(this.SendRateText));
+            }
+
+            if (this.Set(ref this.receiveRate, seconds > 0 ? measured.Received / seconds : 0, nameof(this.ReceiveRate)))
+            {
+                this.Raise(nameof(this.ReceiveRateText));
+            }
+
+            if (this.Set(ref this.total, total, nameof(this.Total)))
+            {
+                this.Raise(nameof(this.SentText));
+                this.Raise(nameof(this.ReceivedText));
+                this.Raise(nameof(this.TotalText));
+            }
+        }
+    }
+}

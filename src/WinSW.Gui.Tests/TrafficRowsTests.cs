@@ -13,13 +13,11 @@ namespace WinSW.Gui.Tests
     /// <summary>The order and the figures of the Traffic page's rows.</summary>
     public class TrafficRowsTests
     {
-        private static readonly TimeSpan TwoSeconds = TimeSpan.FromSeconds(2);
+        private readonly TrafficItem alpha = Row("svc-a", "Alpha", total: new(10, 900), latest: new(8, 2));
+        private readonly TrafficItem beta = Row("svc-b", "Beta", total: new(500, 20), latest: new(0, 0));
+        private readonly TrafficItem gamma = Row("svc-c", "Gamma", total: new(300, 300), latest: new(4, 40));
 
-        private readonly ServiceTraffic alpha = Row("svc-a", "Alpha", total: new(10, 900), latest: new(8, 2));
-        private readonly ServiceTraffic beta = Row("svc-b", "Beta", total: new(500, 20), latest: new(0, 0));
-        private readonly ServiceTraffic gamma = Row("svc-c", "Gamma", total: new(300, 300), latest: new(4, 40));
-
-        private ServiceTraffic[] All => new[] { this.gamma, this.alpha, this.beta };
+        private TrafficItem[] All => new[] { this.gamma, this.alpha, this.beta };
 
         [Theory]
         [InlineData(TrafficColumn.Name, false, "Alpha,Beta,Gamma")]
@@ -55,10 +53,19 @@ namespace WinSW.Gui.Tests
             Assert.Equal(expected, string.Join(",", TrafficRows.Arrange(this.All, needle, TrafficColumn.Name, false).Select(row => row.DisplayName)));
         }
 
+        /// <summary>A process ID seen in Resource Monitor finds the program it is.</summary>
+        [Fact]
+        public void TheSearchFindsAProgramByItsProcessId()
+        {
+            var program = new TrafficItem(TrafficKey.Program("python.exe"), "python.exe") { Detail = "Not a service · PID 11244, 1448" };
+
+            Assert.Same(program, Assert.Single(TrafficRows.Arrange(this.All.Append(program), "11244", TrafficColumn.Name, false)));
+        }
+
         [Fact]
         public void ApplyMovesRowsRatherThanRemakingThem()
         {
-            var shown = new ObservableCollection<ServiceTraffic> { this.alpha, this.beta, this.gamma };
+            var shown = new ObservableCollection<TrafficItem> { this.alpha, this.beta, this.gamma };
             var changes = new System.Collections.Generic.List<NotifyCollectionChangedAction>();
             shown.CollectionChanged += (_, e) => changes.Add(e.Action);
 
@@ -73,12 +80,12 @@ namespace WinSW.Gui.Tests
         [Fact]
         public void ApplyAddsAndRemovesWhatDiffers()
         {
-            var shown = new ObservableCollection<ServiceTraffic> { this.alpha, this.beta };
+            var shown = new ObservableCollection<TrafficItem> { this.alpha, this.beta };
 
             TrafficRows.Apply(shown, new[] { this.gamma, this.beta });
             Assert.Equal(new[] { this.gamma, this.beta }, shown);
 
-            TrafficRows.Apply(shown, Array.Empty<ServiceTraffic>());
+            TrafficRows.Apply(shown, Array.Empty<TrafficItem>());
             Assert.Empty(shown);
         }
 
@@ -90,7 +97,7 @@ namespace WinSW.Gui.Tests
             Assert.Equal(910, this.alpha.Total);
 
             // Nothing is being counted any more: the sums stay, the rates do not.
-            this.alpha.Update(true, new(10, 900), new(8, 2), TimeSpan.Zero);
+            this.alpha.Update(new(10, 900), new(8, 2), 0);
             Assert.Equal(0, this.alpha.SendRate);
             Assert.Equal(910, this.alpha.Total);
         }
@@ -118,10 +125,10 @@ namespace WinSW.Gui.Tests
             }
         }
 
-        private static ServiceTraffic Row(string name, string displayName, TrafficBytes total = default, TrafficBytes latest = default)
+        private static TrafficItem Row(string name, string displayName, TrafficBytes total = default, TrafficBytes latest = default)
         {
-            var row = new ServiceTraffic(name, displayName);
-            row.Update(true, total, latest, TwoSeconds);
+            var row = new TrafficItem(TrafficKey.Service(name), displayName) { Detail = name };
+            row.Update(total, latest, 2);
             return row;
         }
     }

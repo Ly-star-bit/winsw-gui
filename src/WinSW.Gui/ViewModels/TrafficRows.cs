@@ -28,27 +28,30 @@ namespace WinSW.Gui.ViewModels
     internal static class TrafficRows
     {
         /// <summary>
-        /// The rows whose name contains <paramref name="needle"/>, in order. Rows with the same
-        /// figure — every idle service, by rate — stay in order of name whichever way the column
-        /// is sorted, so that they do not change places from one reading to the next.
+        /// The rows with <paramref name="needle"/> in either of their lines — a name, or a program's
+        /// process IDs — in order. Rows with the same figure — every idle service, by rate — stay in
+        /// order of name whichever way the column is sorted, so that they do not change places from
+        /// one reading to the next.
         /// </summary>
-        public static List<ServiceTraffic> Arrange(IEnumerable<ServiceTraffic> rows, string needle, TrafficColumn column, bool descending)
+        public static List<TrafficItem> Arrange(IEnumerable<TrafficItem> rows, string needle, TrafficColumn column, bool descending)
         {
             var matching = needle.Length == 0
                 ? rows
                 : rows.Where(row => row.DisplayName.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
-                    || row.ServiceName.Contains(needle, StringComparison.CurrentCultureIgnoreCase));
+                    || row.Key.Name.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
+                    || row.Detail.Contains(needle, StringComparison.CurrentCultureIgnoreCase));
 
             if (column == TrafficColumn.Name)
             {
                 return (descending
                     ? matching.OrderByDescending(row => row.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                     : matching.OrderBy(row => row.DisplayName, StringComparer.CurrentCultureIgnoreCase))
-                    .ThenBy(row => row.ServiceName, StringComparer.OrdinalIgnoreCase)
+                    .ThenByDescending(row => row.Key.IsService)
+                    .ThenBy(row => row.Key.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
             }
 
-            Func<ServiceTraffic, double> figure = column switch
+            Func<TrafficItem, double> figure = column switch
             {
                 TrafficColumn.SendRate => row => row.SendRate,
                 TrafficColumn.ReceiveRate => row => row.ReceiveRate,
@@ -59,14 +62,15 @@ namespace WinSW.Gui.ViewModels
 
             return (descending ? matching.OrderByDescending(figure) : matching.OrderBy(figure))
                 .ThenBy(row => row.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(row => row.ServiceName, StringComparer.OrdinalIgnoreCase)
+                .ThenByDescending(row => row.Key.IsService)
+                .ThenBy(row => row.Key.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
 
         /// <summary>Makes <paramref name="shown"/> hold <paramref name="wanted"/>, touching only the rows that differ.</summary>
-        public static void Apply(ObservableCollection<ServiceTraffic> shown, IReadOnlyList<ServiceTraffic> wanted)
+        public static void Apply(ObservableCollection<TrafficItem> shown, IReadOnlyList<TrafficItem> wanted)
         {
-            var keep = new HashSet<ServiceTraffic>(wanted);
+            var keep = new HashSet<TrafficItem>(wanted);
             for (int i = shown.Count - 1; i >= 0; i--)
             {
                 if (!keep.Contains(shown[i]))

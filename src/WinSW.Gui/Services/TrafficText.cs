@@ -1,4 +1,6 @@
+using System;
 using System.Globalization;
+using WinSW.Gui.Localization;
 
 namespace WinSW.Gui.Services
 {
@@ -24,5 +26,31 @@ namespace WinSW.Gui.Services
         }
 
         public static string Rate(double bytesPerSecond) => Size(bytesPerSecond) + "/s";
+
+        /// <summary>The unit <see cref="Size"/> would write an amount in, and how many bytes it is.</summary>
+        public static (double Bytes, string Name) UnitOf(double bytes)
+        {
+            int unit = 0;
+            double size = 1;
+            while (bytes / size >= 999.95 && unit < Units.Length - 1)
+            {
+                size *= 1024;
+                unit++;
+            }
+
+            return (size, Units[unit]);
+        }
+
+        /// <summary>"45 minutes", "3.5 hours", "12 days": a length of time, near enough for a sentence.</summary>
+        public static string Duration(TimeSpan span)
+        {
+            var (count, one, many) =
+                span < TimeSpan.FromMinutes(1) ? (Math.Floor(span.TotalSeconds), "M.Recovery.Second", "M.Recovery.Seconds") :
+                span < TimeSpan.FromHours(1) ? (Math.Floor(span.TotalMinutes), "M.Recovery.Minute", "M.Recovery.Minutes") :
+                span < TimeSpan.FromDays(2) ? (Math.Round(span.TotalHours, 1), "M.Recovery.Hour", "M.Recovery.Hours") :
+                (Math.Round(span.TotalDays, 1), "M.Recovery.Day", "M.Recovery.Days");
+
+            return count == 1 ? Localizer.Get(one) : Localizer.Format(many, count.ToString("0.#", CultureInfo.CurrentCulture));
+        }
     }
 }

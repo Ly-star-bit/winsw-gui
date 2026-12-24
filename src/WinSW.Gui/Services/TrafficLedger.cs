@@ -8,7 +8,30 @@ namespace WinSW.Gui.Services
     public readonly record struct ServiceProcesses(string Name, bool IsRunning, ImmutableArray<int> ProcessIds);
 
     /// <summary>
-    /// Puts what processes sent and received down to the services they belong to, and keeps the sums.
+    /// Whose traffic it is: a service's, or that of a program no service on the list started, which
+    /// goes by the name of its executable. The two are told apart, since a service may be called
+    /// "python.exe" as well. Case does not matter in either.
+    /// </summary>
+    /// <param name="IsService">A service's; a program's otherwise.</param>
+    /// <param name="Name">Empty for programs that had ended before their name was known.</param>
+    public readonly record struct TrafficKey(bool IsService, string Name)
+    {
+        public static TrafficKey Service(string name) => new(true, name);
+
+        public static TrafficKey Program(string name) => new(false, name);
+
+        public bool Equals(TrafficKey other) =>
+            this.IsService == other.IsService && string.Equals(this.Name, other.Name, StringComparison.OrdinalIgnoreCase);
+
+        public override int GetHashCode() => HashCode.Combine(this.IsService, StringComparer.OrdinalIgnoreCase.GetHashCode(this.Name));
+    }
+
+    /// <summary>A process that is running and has sent or received something since counting began.</summary>
+    public readonly record struct ProcessTraffic(int ProcessId, string Name, TrafficKey Key, TrafficCount Total, TrafficCount Latest);
+
+    /// <summary>
+    /// Puts what processes sent and received down to the services they belong to, or else to the
+    /// programs they are, and keeps the sums.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -21,8 +44,7 @@ namespace WinSW.Gui.Services
     /// </para>
     /// <para>
     /// A process that started and ended between two snapshots is in neither, and nothing says whose
-    /// it was: its traffic goes to <see cref="Others"/>, with that of every process that belongs to
-    /// no service.
+    /// it was or what it was called: its traffic goes to the program without a name.
     /// </para>
     /// </remarks>
     public sealed class TrafficLedger
@@ -30,42 +52,63 @@ namespace WinSW.Gui.Services
         /// <summary>For how many readings a process that has gone still has its service.</summary>
         private const int KeepOwner = 2;
 
-        private readonly Dictionary<string, TrafficCount> totals = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, TrafficCount> latest = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<TrafficKey, TrafficCount> totals = new();
         private readonly Dictionary<int, (string Service, int Missed)> owners = new();
+        private readonly Dictionary<int, ProcessTraffic> processes = new();
+        private Dictionary<TrafficKey, TrafficCount> latest = new();
         private Dictionary<int, TrafficCount> held = new();
 
+        /// <summary>What each service and program sent and received since the last <see cref="Clear"/>.</summary>
+        public IReadOnlyDictionary<TrafficKey, TrafficCount> Totals => this.totals;
+
+        /// <summary>The part of it the last reading added. A dictionary of its own for each reading, which nothing changes afterwards.</summary>
+        public IReadOnlyDictionary<TrafficKey, TrafficCount> Latest => this.latest;
+
+        /// <summary>The processes behind the sums, those still running.</summary>
+        public IReadOnlyCollection<ProcessTraffic> Processes => this.processes.Values;
+
         /// <summary>Everything that went to no service since the last <see cref="Clear"/>.</summary>
-        public TrafficCount Others { get; private set; }
+        public TrafficCount Others
+        {
+            get
+            {
+                var others = default(TrafficCount);
+                foreach (var (key, count) in this.totals)
+                {
+                    others += key.IsService ? default : count;
+                }
 
-        /// <summary>What the service sent and received since the last <see cref="Clear"/>.</summary>
-        public TrafficCount TotalOf(string service) => this.totals.GetValueOrDefault(service);
+                return others;
+            }
+        }
 
-        /// <summary>The part of it the last reading added.</summary>
-        public TrafficCount LatestOf(string service) => this.latest.GetValueOrDefault(service);
+        public TrafficCount TotalOf(TrafficKey key) => this.totals.GetValueOrDefault(key);
+
+        public TrafficCount LatestOf(TrafficKey key) => this.latest.GetValueOrDefault(key);
 
         /// <summary>Takes in one reading.</summary>
         /// <param name="counts">What each process sent and received since the reading before.</param>
         /// <param name="services">The services and their processes, as of this reading.</param>
-        /// <param name="exists">Whether a process is in the snapshot the services' were taken from.</param>
-        public void Post(IReadOnlyDictionary<int, TrafficCount> counts, IReadOnlyList<ServiceProcesses> services, Func<int, bool> exists)
+        /// <param name="nameOf">A process's executable, from the snapshot the services' processes were taken from; null when it is not in there.</param>
+        public void Post(IReadOnlyDictionary<int, TrafficCount> counts, IReadOnlyList<ServiceProcesses> services, Func<int, string?> nameOf)
         {
-            this.UpdateOwners(services, exists);
-            this.latest.Clear();
+            this.UpdateOwners(services, nameOf);
+            this.UpdateProcesses(nameOf);
+            this.latest = new Dictionary<TrafficKey, TrafficCount>();
 
             var waited = this.held;
             this.held = new Dictionary<int, TrafficCount>();
 
             foreach (var (processId, count) in waited)
             {
-                this.Credit(processId, count);
+                this.Credit(processId, count, nameOf);
             }
 
             foreach (var (processId, count) in counts)
             {
-                if (this.owners.ContainsKey(processId) || exists(processId))
+                if (this.owners.ContainsKey(processId) || nameOf(processId) != null)
                 {
-                    this.Credit(processId, count);
+                    this.Credit(processId, count, nameOf);
                 }
                 else
                 {
@@ -78,12 +121,12 @@ namespace WinSW.Gui.Services
         public void Clear()
         {
             this.totals.Clear();
-            this.latest.Clear();
+            this.processes.Clear();
+            this.latest = new Dictionary<TrafficKey, TrafficCount>();
             this.held.Clear();
-            this.Others = default;
         }
 
-        private void UpdateOwners(IReadOnlyList<ServiceProcesses> services, Func<int, bool> exists)
+        private void UpdateOwners(IReadOnlyList<ServiceProcesses> services, Func<int, string?> nameOf)
         {
             foreach (int processId in new List<int>(this.owners.Keys))
             {
@@ -91,7 +134,7 @@ namespace WinSW.Gui.Services
 
                 // Still there, and it says below whose it is now: the ID may have been given to
                 // another process, and a program that outlived its wrapper is no longer the service's.
-                if (exists(processId) || missed == KeepOwner)
+                if (nameOf(processId) != null || missed == KeepOwner)
                 {
                     this.owners.Remove(processId);
                 }
@@ -110,16 +153,36 @@ namespace WinSW.Gui.Services
             }
         }
 
-        private void Credit(int processId, TrafficCount count)
+        private void UpdateProcesses(Func<int, string?> nameOf)
         {
-            if (this.owners.TryGetValue(processId, out var owner))
+            foreach (var process in new List<ProcessTraffic>(this.processes.Values))
             {
-                this.totals[owner.Service] = this.TotalOf(owner.Service) + count;
-                this.latest[owner.Service] = this.LatestOf(owner.Service) + count;
+                // Gone, or the ID is another process's by now.
+                if (nameOf(process.ProcessId) is not { } name || name != process.Name || this.KeyOf(process.ProcessId, name) != process.Key)
+                {
+                    this.processes.Remove(process.ProcessId);
+                }
+                else
+                {
+                    this.processes[process.ProcessId] = process with { Latest = default };
+                }
             }
-            else
+        }
+
+        private TrafficKey KeyOf(int processId, string? name) =>
+            this.owners.TryGetValue(processId, out var owner) ? TrafficKey.Service(owner.Service) : TrafficKey.Program(name ?? string.Empty);
+
+        private void Credit(int processId, TrafficCount count, Func<int, string?> nameOf)
+        {
+            string? name = nameOf(processId);
+            var key = this.KeyOf(processId, name);
+            this.totals[key] = this.TotalOf(key) + count;
+            this.latest[key] = this.LatestOf(key) + count;
+
+            if (name != null)
             {
-                this.Others += count;
+                var known = this.processes.GetValueOrDefault(processId);
+                this.processes[processId] = new ProcessTraffic(processId, name, key, known.Total + count, known.Latest + count);
             }
         }
     }

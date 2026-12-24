@@ -17,18 +17,23 @@ namespace WinSW.Gui.Services
 
         private readonly ProcessSnapshot? processes;
 
-        private TrafficReading(TrafficDrain drain, IReadOnlyList<ServiceProcesses> services, ProcessSnapshot? processes)
+        private TrafficReading(DateTime at, TrafficDrain drain, IReadOnlyList<ServiceProcesses> services, ProcessSnapshot? processes)
         {
+            this.At = at;
             this.Drain = drain;
             this.Services = services;
             this.processes = processes;
         }
 
+        /// <summary>UTC: up to when the traffic was counted.</summary>
+        public DateTime At { get; }
+
         public TrafficDrain Drain { get; }
 
         public IReadOnlyList<ServiceProcesses> Services { get; }
 
-        public bool Exists(int processId) => this.processes?.TryGet(processId, out _) == true;
+        /// <summary>The executable of a process, "python.exe"; null when it was not running.</summary>
+        public string? NameOf(int processId) => this.processes?.TryGet(processId, out var process) == true ? process.Name : null;
 
         /// <summary>
         /// The services are asked for here rather than taken from the Services page's rows, whose
@@ -37,12 +42,13 @@ namespace WinSW.Gui.Services
         public static TrafficReading Take(TrafficTrace trace, IReadOnlyList<string> serviceNames)
         {
             trace.Flush();
+            var at = DateTime.UtcNow;
 
             using var status = new StatusReading();
             var services = serviceNames.Select(name => ProcessesOf(status, name)).ToList();
 
             Thread.Sleep(Settle);
-            return new TrafficReading(trace.Drain(), services, status.Processes);
+            return new TrafficReading(at, trace.Drain(), services, status.Processes);
         }
 
         private static ServiceProcesses ProcessesOf(StatusReading status, string name)

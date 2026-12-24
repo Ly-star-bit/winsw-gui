@@ -17,8 +17,8 @@ namespace WinSW.Gui.Tests
         {
             this.Post(new[] { Service("web", 10, 11, 12), Service("db", 20) }, exists: new[] { 10, 11, 12, 20, 4 }, (10, 1), (11, 100), (12, 1000), (20, 7), (4, 50));
 
-            Assert.Equal(1101, this.ledger.TotalOf("web").Network.Sent);
-            Assert.Equal(7, this.ledger.TotalOf("DB").Network.Sent);
+            Assert.Equal(1101, this.ledger.TotalOf(TrafficKey.Service("web")).Network.Sent);
+            Assert.Equal(7, this.ledger.TotalOf(TrafficKey.Service("DB")).Network.Sent);
             Assert.Equal(50, this.ledger.Others.Network.Sent);
         }
 
@@ -28,13 +28,13 @@ namespace WinSW.Gui.Tests
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10 }, (10, 100));
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10 }, (10, 5));
 
-            Assert.Equal(105, this.ledger.TotalOf("web").Network.Sent);
-            Assert.Equal(5, this.ledger.LatestOf("web").Network.Sent);
+            Assert.Equal(105, this.ledger.TotalOf(TrafficKey.Service("web")).Network.Sent);
+            Assert.Equal(5, this.ledger.LatestOf(TrafficKey.Service("web")).Network.Sent);
 
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10 });
 
-            Assert.Equal(105, this.ledger.TotalOf("web").Network.Sent);
-            Assert.Equal(0, this.ledger.LatestOf("web").Network.Sent);
+            Assert.Equal(105, this.ledger.TotalOf(TrafficKey.Service("web")).Network.Sent);
+            Assert.Equal(0, this.ledger.LatestOf(TrafficKey.Service("web")).Network.Sent);
         }
 
         /// <summary>The last events of a process arrive after it has gone.</summary>
@@ -45,7 +45,7 @@ namespace WinSW.Gui.Tests
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10 }, (11, 30));
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10 }, (11, 4));
 
-            Assert.Equal(34, this.ledger.TotalOf("web").Network.Sent);
+            Assert.Equal(34, this.ledger.TotalOf(TrafficKey.Service("web")).Network.Sent);
         }
 
         /// <summary>But not for ever: by then the ID belongs to nobody known, or to another process.</summary>
@@ -55,7 +55,7 @@ namespace WinSW.Gui.Tests
             this.Post(new[] { Service("web", 10, 11) }, exists: new[] { 10, 11 });
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 11 }, (11, 30));
 
-            Assert.Equal(0, this.ledger.TotalOf("web").Network.Sent);
+            Assert.Equal(0, this.ledger.TotalOf(TrafficKey.Service("web")).Network.Sent);
             Assert.Equal(30, this.ledger.Others.Network.Sent);
         }
 
@@ -65,12 +65,12 @@ namespace WinSW.Gui.Tests
         {
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10 }, (11, 30));
 
-            Assert.Equal(0, this.ledger.TotalOf("web").Network.Sent);
+            Assert.Equal(0, this.ledger.TotalOf(TrafficKey.Service("web")).Network.Sent);
             Assert.Equal(0, this.ledger.Others.Network.Sent);
 
             this.Post(new[] { Service("web", 10, 11) }, exists: new[] { 10, 11 }, (11, 2));
 
-            Assert.Equal(32, this.ledger.TotalOf("web").Network.Sent);
+            Assert.Equal(32, this.ledger.TotalOf(TrafficKey.Service("web")).Network.Sent);
         }
 
         [Fact]
@@ -83,21 +83,72 @@ namespace WinSW.Gui.Tests
             Assert.Equal(30, this.ledger.Others.Network.Sent);
         }
 
+        /// <summary>Two copies of a program are one row, and a service that has its name is another.</summary>
+        [Fact]
+        public void ProgramsAreAddedUpByNameApartFromServices()
+        {
+            this.Post(new[] { Service("Python.exe", 10) }, exists: new[] { 4, 5, 10, 20, 21 }, (4, 3), (5, 4), (10, 100), (20, 26), (21, 27));
+
+            Assert.Equal(53, this.ledger.TotalOf(TrafficKey.Program("PYTHON.EXE")).Network.Sent);
+            Assert.Equal(7, this.ledger.TotalOf(TrafficKey.Program("nomad.exe")).Network.Sent);
+            Assert.Equal(100, this.ledger.TotalOf(TrafficKey.Service("python.exe")).Network.Sent);
+            Assert.Equal(60, this.ledger.Others.Network.Sent);
+        }
+
+        [Fact]
+        public void AProgramNoReadingEverSawHasNoName()
+        {
+            this.Post(Array.Empty<ServiceProcesses>(), exists: Array.Empty<int>(), (11, 30));
+            this.Post(Array.Empty<ServiceProcesses>(), exists: Array.Empty<int>());
+
+            Assert.Equal(30, this.ledger.TotalOf(TrafficKey.Program(string.Empty)).Network.Sent);
+        }
+
+        /// <summary>Each process's own share, for as long as it runs.</summary>
+        [Fact]
+        public void TheProcessesBehindASumAreKnownWhileTheyRun()
+        {
+            this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 20, 21 }, (10, 1), (20, 26), (21, 27));
+            this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 20 }, (20, 4));
+
+            Assert.Equal(
+                new[]
+                {
+                    new ProcessTraffic(10, "python.exe", TrafficKey.Service("web"), Sent(1), default),
+                    new ProcessTraffic(20, "python.exe", TrafficKey.Program("python.exe"), Sent(30), Sent(4)),
+                },
+                this.ledger.Processes.OrderBy(process => process.ProcessId));
+        }
+
+        /// <summary>The history writes a reading while the next one may be on its way.</summary>
+        [Fact]
+        public void AReadingHandedOutDoesNotChangeAfterwards()
+        {
+            this.Post(new[] { Service("web", 10) }, exists: new[] { 10 }, (10, 1));
+            var first = this.ledger.Latest;
+            this.Post(new[] { Service("web", 10) }, exists: new[] { 10 }, (10, 50));
+            this.ledger.Clear();
+
+            Assert.Equal(1, Assert.Single(first).Value.Network.Sent);
+        }
+
         [Fact]
         public void ClearStartsTheSumsOverAndStillKnowsTheProcesses()
         {
             this.Post(new[] { Service("web", 10, 11) }, exists: new[] { 10, 11, 4 }, (10, 100), (4, 9), (99, 1));
             this.ledger.Clear();
 
-            Assert.Equal(default, this.ledger.TotalOf("web"));
-            Assert.Equal(default, this.ledger.LatestOf("web"));
+            Assert.Equal(default, this.ledger.TotalOf(TrafficKey.Service("web")));
+            Assert.Equal(default, this.ledger.LatestOf(TrafficKey.Service("web")));
             Assert.Equal(default, this.ledger.Others);
 
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10 }, (11, 5));
 
-            Assert.Equal(5, this.ledger.TotalOf("web").Network.Sent);
+            Assert.Equal(5, this.ledger.TotalOf(TrafficKey.Service("web")).Network.Sent);
             Assert.Equal(0, this.ledger.Others.Network.Sent);
         }
+
+        private static TrafficCount Sent(long bytes) => new(new TrafficBytes(bytes, 0), default);
 
         private static ServiceProcesses Service(string name, params int[] processIds) =>
             new(name, processIds.Length > 0, processIds.ToImmutableArray());
@@ -106,6 +157,8 @@ namespace WinSW.Gui.Tests
             this.ledger.Post(
                 counts.ToDictionary(count => count.ProcessId, count => new TrafficCount(new TrafficBytes(count.Sent, 0), default)),
                 services,
-                processId => Array.IndexOf(exists, processId) >= 0);
+                processId => Array.IndexOf(exists, processId) >= 0 ? NameOf(processId) : null);
+
+        private static string NameOf(int processId) => processId < 10 ? "nomad.exe" : "python.exe";
     }
 }
