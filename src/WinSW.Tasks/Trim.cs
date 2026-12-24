@@ -94,6 +94,14 @@ namespace WinSW.Tasks
                     this.WalkType(typeDef.BaseType);
                 }
 
+                // Written along with this one whether or not anything refers to them, so what they
+                // refer to has to stay. Nothing refers to the types C# 14 puts an extension block
+                // in, and their methods carry an attribute that would otherwise be removed.
+                foreach (var nestedType in typeDef.NestedTypes)
+                {
+                    this.WalkType(nestedType);
+                }
+
                 var methods = typeDef.Methods.ToList();
                 var bodies = methods.Where(m => m.HasBody).Select(m => m.Body);
                 var operands = bodies.SelectMany(b => b.Instructions).Select(i => i.Operand);
