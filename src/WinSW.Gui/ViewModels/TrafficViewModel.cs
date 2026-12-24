@@ -96,7 +96,7 @@ namespace WinSW.Gui.ViewModels
         private string problemDetail = string.Empty;
         private string filter = string.Empty;
         private string filterNeedle = string.Empty;
-        private bool includeLocal;
+        private bool includeLocal = AppSettings.Current.TrafficLocal;
         private bool showPrograms = AppSettings.Current.TrafficPrograms;
         private TrafficRange range;
         private DateTime? customFromDate;
@@ -292,6 +292,8 @@ namespace WinSW.Gui.ViewModels
             {
                 if (this.Set(ref this.includeLocal, value))
                 {
+                    AppSettings.Current.TrafficLocal = value;
+                    AppSettings.Current.Save();
                     this.ShowFigures();
                 }
             }

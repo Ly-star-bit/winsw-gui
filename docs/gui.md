@@ -170,7 +170,9 @@ Across the pages:
     - The figures are the data itself, without TCP and IP headers and retransmissions, so a
       network card's own counters read somewhat higher.
     - Programs on the machine talking to each other (127.0.0.1, or the machine's own address)
-      are left out unless *Include traffic within this machine* is ticked.
+      are counted, as Resource Monitor counts them, once for the one that sent and once for the
+      one that received. Clear *Include traffic within this machine* to see only what left the
+      machine or came in; a program with nothing else then leaves the list.
     - Some traffic cannot be put down to a service and is listed among the other programs: what
       Windows carries itself for programs built on HTTP.sys (.NET's `HttpListener`) and for
       file shares, under *System*, and that of a child process that started and ended within a

@@ -160,6 +160,13 @@ namespace WinSW.Gui.Services
         public bool TrafficPrograms { get; set; } = true;
 
         /// <summary>
+        /// The Traffic page counts what programs on this machine send each other. On unless turned
+        /// off: Resource Monitor counts it, and a program with no other traffic is otherwise not
+        /// on the page at all, which looks like traffic that was missed.
+        /// </summary>
+        public bool TrafficLocal { get; set; } = true;
+
+        /// <summary>
         /// Where new services are installed: one folder per service under this root, with a
         /// single wrapper shared from <c>bin</c>. Null means the default, which is
         /// <c>%ProgramData%\WinSW</c> — the place Windows sets aside for machine-wide

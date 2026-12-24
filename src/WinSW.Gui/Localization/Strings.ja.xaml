@@ -984,7 +984,7 @@
     <sys:String x:Key="M.Traffic.Total">合計</sys:String>
     <sys:String x:Key="M.Traffic.SortTip">この列で並べ替えます。もう一度クリックすると逆順になります。</sys:String>
     <sys:String x:Key="M.Traffic.IncludeLocal">このマシン内の通信を含める</sys:String>
-    <sys:String x:Key="M.Traffic.IncludeLocalTip">このマシンのプログラム同士が 127.0.0.1 や自身のアドレスで行う通信はネットワークカードを通らないため、既定では含めません。たとえば、Web サーバーが背後のプログラムへ要求を渡す通信です。両方を常に分けて集計しているので、いつでも切り替えられます。</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocalTip">このマシンのプログラム同士が 127.0.0.1 や自身のアドレスで行う通信です。たとえば、Web サーバーが背後のプログラムへ要求を渡す通信や、このマシンのプロキシを経由する通信です。ネットワークカードは通らず、送信側と受信側でそれぞれ 1 回数えます。リソース モニターにも表示されます。オフにすると、このマシンに出入りした通信だけになり、内部通信しかないプログラムは一覧に出ません。両方を常に分けて集計しているので、いつでも切り替えられます。</sys:String>
     <sys:String x:Key="M.Traffic.Reset">リセット</sys:String>
     <sys:String x:Key="M.Traffic.ResetTip">「リアルタイム」の累計をゼロに戻し、集計を続けます。保存済みの履歴はそのまま残ります。</sys:String>
     <sys:String x:Key="M.Traffic.Start">集計を開始</sys:String>

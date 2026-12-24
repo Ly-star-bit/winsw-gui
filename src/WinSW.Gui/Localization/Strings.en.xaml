@@ -995,7 +995,7 @@
     <sys:String x:Key="M.Traffic.Total">Total</sys:String>
     <sys:String x:Key="M.Traffic.SortTip">Sort by this column; click again to reverse the order.</sys:String>
     <sys:String x:Key="M.Traffic.IncludeLocal">Include traffic within this machine</sys:String>
-    <sys:String x:Key="M.Traffic.IncludeLocalTip">Programs on this machine talking to each other, over 127.0.0.1 or its own address, use no network card and are left out: a web server passing requests on to the program behind it, for example. Both are counted throughout, so this can be switched at any time.</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocalTip">Programs on this machine talking to each other, over 127.0.0.1 or its own address: a web server passing requests on to the program behind it, or a program going through a proxy on this machine. It uses no network card, is counted once on each side, and is listed by Resource Monitor too. Clear this to see only what enters and leaves the machine; programs with nothing else are then not listed. Both are counted throughout, so this can be switched at any time.</sys:String>
     <sys:String x:Key="M.Traffic.Reset">Reset</sys:String>
     <sys:String x:Key="M.Traffic.ResetTip">Starts the live sums over from zero and goes on counting. The history is kept.</sys:String>
     <sys:String x:Key="M.Traffic.Start">Start counting</sys:String>

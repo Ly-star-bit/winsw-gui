@@ -984,7 +984,7 @@
     <sys:String x:Key="M.Traffic.Total">合計</sys:String>
     <sys:String x:Key="M.Traffic.SortTip">依此欄排序，再按一次反轉順序。</sys:String>
     <sys:String x:Key="M.Traffic.IncludeLocal">計入本機內部通訊</sys:String>
-    <sys:String x:Key="M.Traffic.IncludeLocalTip">本機上的程式透過 127.0.0.1 或本機自己的位址互相通訊時不經過網路卡，預設不計入，例如 Web 伺服器把請求轉給後面的程式。兩部分一直分開統計，可以隨時切換。</sys:String>
+    <sys:String x:Key="M.Traffic.IncludeLocalTip">本機上的程式透過 127.0.0.1 或本機自己的位址互相通訊，例如 Web 伺服器把請求轉給後面的程式，或者程式走本機代理。這部分不經過網路卡，收發雙方各算一次，資源監視器也會列出來。取消勾選就只看進出本機的流量，只有內部通訊的程式不再顯示。兩部分一直分開統計，可以隨時切換。</sys:String>
     <sys:String x:Key="M.Traffic.Reset">歸零</sys:String>
     <sys:String x:Key="M.Traffic.ResetTip">「即時」裡的累計從零重新開始，統計不中斷，已儲存的歷史不受影響。</sys:String>
     <sys:String x:Key="M.Traffic.Start">開始統計</sys:String>
