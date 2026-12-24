@@ -279,7 +279,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $logs = @('wrapper.log', 'build.log', 'test.log') | Where-Object { Test-Path $_ }
+          # In @(): of a single log the pipeline makes a string, whose last item is its last letter.
+          $logs = @('wrapper.log', 'build.log', 'test.log' | Where-Object { Test-Path $_ })
           $errors = Select-String -Path $logs -Pattern 'error [A-Z]+\d+|\[FAIL\]|Failed [A-Za-z_.]+|Error Message|Assert\.|Expected:|Actual:|Exception:' |
             ForEach-Object { $_.Line.Trim() } | Select-Object -Unique -First 120
           if (-not $errors -and $logs) { $errors = Get-Content $logs[-1] -Tail 80 }
