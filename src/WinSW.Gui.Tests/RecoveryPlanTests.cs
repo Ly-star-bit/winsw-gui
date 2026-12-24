@@ -175,12 +175,11 @@ namespace WinSW.Gui.Tests
         }
 
         /// <summary>
-        /// Nothing to say while something does not parse; the problems list says why. The wrapper
-        /// matches the action exactly, so "Restart" is one of those.
+        /// Nothing to say while something does not parse; the problems list says why.
         /// </summary>
         [Theory]
         [InlineData(@"<onfailure action=""restart"" delay=""10 seconds"" />")]
-        [InlineData(@"<onfailure action=""Restart"" />")]
+        [InlineData(@"<onfailure action=""retry"" />")]
         [InlineData(@"<onfailure action=""restart"" /><resetfailure>soon</resetfailure>")]
         public void NothingIsDescribedWhileARowDoesNotParse(string rows)
         {

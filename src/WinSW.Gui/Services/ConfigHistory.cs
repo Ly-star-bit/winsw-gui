@@ -57,7 +57,7 @@ namespace WinSW.Gui.Services
 
         private const string StampFormat = "yyyyMMdd-HHmmss-fff";
 
-        private static string Root { get; } = Path.Combine(
+        internal static string Root { get; } = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "WinSW.Gui",
             "history");

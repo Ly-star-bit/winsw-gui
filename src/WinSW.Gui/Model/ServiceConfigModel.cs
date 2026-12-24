@@ -88,6 +88,9 @@ namespace WinSW.Gui.Model
         /// </remarks>
         public static readonly string[] StartModes = { "Automatic", "Manual", "Disabled" };
 
+        /// <summary>The two more the parser takes; see <see cref="IsDriverStartMode"/>.</summary>
+        private static readonly string[] DriverStartModes = { "Boot", "System" };
+
         public static readonly string[] Priorities =
         {
             "Normal", "Idle", "High", "RealTime", "BelowNormal", "AboveNormal",
@@ -167,6 +170,16 @@ namespace WinSW.Gui.Model
         private string? proxyNoProxy;
         private bool proxyJava;
         private string? extensionsXml;
+        private IReadOnlyList<Repair> repairs = Array.Empty<Repair>();
+
+        /// <summary>
+        /// A value the wrapper refuses and this model reads all the same, as the one it was
+        /// plainly meant to be: where it is, what the file says, and what the form has now, null
+        /// once the row it was in is gone.
+        /// </summary>
+        private sealed record Repair(string Place, string Written, Func<string?> Current);
+
+        private const string FailureActionPlace = "<onfailure action>";
 
         public string? FilePath
         {
@@ -912,6 +925,8 @@ namespace WinSW.Gui.Model
 
         private void ReadFrom(XmlElement root)
         {
+            var repaired = new List<Repair>();
+
             this.id = Text(root, "id") ?? string.Empty;
             this.displayName = Text(root, "name");
             this.description = Text(root, "description");
@@ -923,36 +938,42 @@ namespace WinSW.Gui.Model
             this.workingDirectory = Text(root, "workingdirectory");
             this.priority = MatchChoice(Priorities, Text(root, "priority") ?? "Normal");
             this.stopTimeout = Text(root, "stoptimeout");
-            this.endProcessesWithWrapper = Bool(root, "endProcessesWithWrapper");
-            this.hideWindow = Bool(root, "hidewindow");
+            this.endProcessesWithWrapper = Switch(root, "endProcessesWithWrapper", () => this.endProcessesWithWrapper);
+            this.hideWindow = Switch(root, "hidewindow", () => this.hideWindow);
             this.startMode = MatchChoice(StartModes, Text(root, "startmode") ?? "Automatic");
             if (Array.IndexOf(StartModes, this.startMode) < 0)
             {
                 this.startModeChoices = StartModes.Append(this.startMode).ToArray();
             }
 
-            this.delayedAutoStart = Bool(root, "delayedAutoStart");
+            this.delayedAutoStart = Switch(root, "delayedAutoStart", () => this.delayedAutoStart);
             this.interactive = Bool(root, "interactive");
-            this.beepOnShutdown = Bool(root, "beeponshutdown");
-            this.preshutdown = Bool(root, "preshutdown");
+            this.beepOnShutdown = Switch(root, "beeponshutdown", () => this.beepOnShutdown);
+            this.preshutdown = Switch(root, "preshutdown", () => this.preshutdown);
             this.preshutdownTimeout = Text(root, "preshutdownTimeout");
-            this.autoRefresh = Bool(root, "autoRefresh", true);
+            this.autoRefresh = Switch(root, "autoRefresh", () => this.autoRefresh, true);
             this.securityDescriptor = Text(root, "securityDescriptor");
             this.resetFailureAfter = Text(root, "resetfailure");
 
             this.logPath = Text(root, "logpath");
             this.logName = Text(root, "logname");
-            this.outFileDisabled = Bool(root, "outfiledisabled");
-            this.errFileDisabled = Bool(root, "errfiledisabled");
+            this.outFileDisabled = Switch(root, "outfiledisabled", () => this.outFileDisabled);
+            this.errFileDisabled = Switch(root, "errfiledisabled", () => this.errFileDisabled);
             this.outFilePattern = Text(root, "outfilepattern");
             this.errFilePattern = Text(root, "errfilepattern");
 
             // <logmode> is the legacy spelling and wins over <log mode="">, exactly as the parser does.
             var legacyLogMode = root.SelectSingleNode("logmode") as XmlElement;
             var logElement = root.SelectSingleNode("log") as XmlElement;
-            this.logMode = legacyLogMode?.InnerText.Trim()
-                ?? (logElement is null ? null : NullIfEmpty(logElement.GetAttribute("mode")))
-                ?? "append";
+            string? writtenLogMode = legacyLogMode?.InnerText ?? logElement?.GetAttribute("mode");
+            this.logMode = NullIfEmpty(writtenLogMode) is { } mode ? MatchChoice(LogModes, mode.Trim()) : "append";
+
+            // Unlike the other enumerations, this one and the failure action are matched by the
+            // wrapper letter for letter: "Roll" is an undefined logging mode there.
+            if (writtenLogMode != null && writtenLogMode != this.logMode && LogModes.Contains(this.logMode))
+            {
+                repaired.Add(new Repair(legacyLogMode is null ? "<log mode>" : "<logmode>", writtenLogMode, () => this.logMode));
+            }
 
             var logSettings = legacyLogMode ?? logElement;
             if (logSettings != null)
@@ -987,7 +1008,7 @@ namespace WinSW.Gui.Model
             {
                 this.proxyAddress = NullIfEmpty(proxy.InnerText.Trim());
                 this.proxyNoProxy = NullIfEmpty(proxy.GetAttribute("noProxy"));
-                this.proxyJava = ParseBool(proxy.GetAttribute("java"));
+                this.proxyJava = SwitchAttribute(proxy, "java", () => this.proxyJava);
             }
 
             foreach (XmlElement element in root.SelectNodes("env")!.OfType<XmlElement>())
@@ -1001,26 +1022,34 @@ namespace WinSW.Gui.Model
 
             foreach (XmlElement element in root.SelectNodes("download")!.OfType<XmlElement>())
             {
-                this.Downloads.Add(new DownloadItem
+                var download = new DownloadItem
                 {
                     From = element.GetAttribute("from"),
                     To = element.GetAttribute("to"),
                     Auth = MatchChoice(DownloadItem.AuthTypes, NullIfEmpty(element.GetAttribute("auth")) ?? "none"),
                     User = NullIfEmpty(element.GetAttribute("user")),
                     Password = NullIfEmpty(element.GetAttribute("password")),
-                    UnsecureAuth = ParseBool(element.GetAttribute("unsecureAuth")),
-                    FailOnError = ParseBool(element.GetAttribute("failOnError")),
                     Proxy = NullIfEmpty(element.GetAttribute("proxy")),
-                });
+                };
+                download.UnsecureAuth = SwitchAttribute(element, "unsecureAuth", () => this.Downloads.Contains(download) ? download.UnsecureAuth : null);
+                download.FailOnError = SwitchAttribute(element, "failOnError", () => this.Downloads.Contains(download) ? download.FailOnError : null);
+                this.Downloads.Add(download);
             }
 
             foreach (XmlElement element in root.SelectNodes("onfailure")!.OfType<XmlElement>())
             {
-                this.FailureActions.Add(new FailureAction
+                string written = element.GetAttribute("action");
+                var row = new FailureAction
                 {
-                    Action = NullIfEmpty(element.GetAttribute("action")) ?? "restart",
+                    Action = NullIfEmpty(written) is { } action ? MatchChoice(FailureAction.Actions, action) : "restart",
                     Delay = NullIfEmpty(element.GetAttribute("delay")),
-                });
+                };
+                this.FailureActions.Add(row);
+
+                if (written != row.Action && FailureAction.Actions.Contains(row.Action))
+                {
+                    repaired.Add(new Repair(FailureActionPlace, written, () => this.FailureActions.Contains(row) ? row.Action : null));
+                }
             }
 
             this.declaredFailureActions = this.FailureActions.Count > 0;
@@ -1040,6 +1069,7 @@ namespace WinSW.Gui.Model
             ReadHook(root, "poststop", this.Poststop);
 
             this.extensionsXml = (root.SelectSingleNode("extensions") as XmlElement)?.OuterXml;
+            this.repairs = repaired;
 
             static void ReadHook(XmlElement parent, string name, ProcessCommandModel hook)
             {
@@ -1058,9 +1088,55 @@ namespace WinSW.Gui.Model
             static string? Text(XmlElement parent, string name) =>
                 NullIfEmpty(parent.SelectSingleNode(name)?.InnerText.Trim());
 
-            static bool Bool(XmlElement parent, string name, bool defaultValue = false) =>
-                parent.SelectSingleNode(name) is { } node ? ParseBool(node.InnerText, defaultValue) : defaultValue;
+            // For the switches the wrapper never acts on, which it does not refuse either.
+            static bool Bool(XmlElement parent, string name) =>
+                parent.SelectSingleNode(name) is { } node && ParseBool(node.InnerText);
+
+            bool Switch(XmlElement parent, string name, Func<bool?> current, bool defaultValue = false) =>
+                parent.SelectSingleNode(name) is { } node
+                    ? ReadSwitch($"<{name}>", node.InnerText, current, defaultValue)
+                    : defaultValue;
+
+            // The wrapper expands variables in an attribute before it reads it, so one with a
+            // %NAME% in it is not a value anybody can call wrong here.
+            bool SwitchAttribute(XmlElement element, string name, Func<bool?> current) =>
+                element.HasAttribute(name)
+                && (element.GetAttribute(name) is var written && written.Contains('%')
+                    ? ParseBool(written)
+                    : ReadSwitch($"<{element.Name} {name}>", written, current, false));
+
+            // The wrapper takes "true" and "false" and stops at anything else. A "yes" says
+            // plainly enough what was wanted: read as the default, as it was, the box showed the
+            // opposite and saving took the line out of the file without a word.
+            bool ReadSwitch(string place, string written, Func<bool?> current, bool defaultValue)
+            {
+                if (bool.TryParse(written, out bool value))
+                {
+                    return value;
+                }
+
+                repaired.Add(new Repair(place, written.Trim(), () => current() is { } now ? (now ? "true" : "false") : null));
+                return written.Trim().ToLowerInvariant() switch
+                {
+                    "yes" or "on" or "1" => true,
+                    "no" or "off" or "0" => false,
+                    _ => defaultValue,
+                };
+            }
         }
+
+        /// <summary>
+        /// Whether the file has values the wrapper refuses that saving would put right, so that
+        /// installing or applying it has to write it first even when nothing was edited.
+        /// </summary>
+        internal bool HasRepairs => this.repairs.Any(repair => repair.Current() is not null);
+
+        /// <summary>Whether that is so of its failure actions, none of which the wrapper then applies.</summary>
+        internal bool HasRepairedFailureActions =>
+            this.repairs.Any(repair => repair.Place == FailureActionPlace && repair.Current() is not null);
+
+        /// <summary>For the editor, once the file has been written over: it says what the form says.</summary>
+        internal void ForgetRepairs() => this.repairs = Array.Empty<Repair>();
 
         // Saving -------------------------------------------------------------
 
@@ -1418,6 +1494,15 @@ namespace WinSW.Gui.Model
                 Add(nameof(this.Executable), Localizer.Get("M.Val.ExeRequired"));
             }
 
+            CheckChoice(nameof(this.Priority), Localizer.Get("S.Priority") + " <priority>", this.priority, Priorities, Priorities);
+            CheckChoice(nameof(this.StartMode), Localizer.Get("S.StartMode") + " <startmode>", this.startMode, StartModes, StartModes.Concat(DriverStartModes));
+
+            // No %NAME% and no other spelling for this one: the wrapper compares it as it is.
+            if (!string.IsNullOrWhiteSpace(this.logMode) && !LogModes.Contains(this.logMode))
+            {
+                Add(nameof(this.LogMode), Localizer.Format("M.Val.UnknownValue", Localizer.Get("S.LogMode") + " <log mode>", this.logMode, string.Join(", ", LogModes)));
+            }
+
             CheckTime(nameof(this.StopTimeout), this.stopTimeout, Localizer.Get("M.Val.StopTimeout"));
             CheckTime(nameof(this.PreshutdownTimeout), this.preshutdownTimeout, Localizer.Get("M.Val.PreshutdownTimeout"));
             CheckTime(nameof(this.ResetFailureAfter), this.resetFailureAfter, Localizer.Get("M.Val.ResetFailure"));
@@ -1428,6 +1513,11 @@ namespace WinSW.Gui.Model
                 {
                     Add(nameof(this.FailureActions), Localizer.Get("M.Val.FailureActionRequired"));
                     continue;
+                }
+
+                if (!FailureAction.Actions.Contains(action.Action))
+                {
+                    Add(nameof(this.FailureActions), Localizer.Format("M.Val.UnknownValue", FailureActionPlace, action.Action, string.Join(", ", FailureAction.Actions)));
                 }
 
                 CheckTime(nameof(this.FailureActions), action.Delay, Localizer.Format("M.Val.FailureDelay", action.Action));
@@ -1491,6 +1581,8 @@ namespace WinSW.Gui.Model
 
             foreach (var download in this.Downloads)
             {
+                CheckChoice(nameof(this.Downloads), "<download auth>", download.Auth, DownloadItem.AuthTypes, DownloadItem.AuthTypes);
+
                 if (string.IsNullOrWhiteSpace(download.From) || string.IsNullOrWhiteSpace(download.To))
                 {
                     Add(nameof(this.Downloads), Localizer.Get("M.Val.DownloadIncomplete"));
@@ -1549,6 +1641,19 @@ namespace WinSW.Gui.Model
                 if (!TryParseTime(value!))
                 {
                     Add(field, Localizer.Format("M.Val.BadTime", label, value, string.Join(", ", TimeSuffixes)));
+                }
+            }
+
+            // A value the wrapper parses as an enumeration: any case, a member's number as well as
+            // its name, and variables expanded first, so one with a %NAME% in it is left alone.
+            void CheckChoice(string field, string label, string value, string[] offered, IEnumerable<string> accepted)
+            {
+                if (!string.IsNullOrWhiteSpace(value)
+                    && !value.Contains('%')
+                    && !accepted.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase)
+                    && !int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+                {
+                    Add(field, Localizer.Format("M.Val.UnknownValue", label, value, string.Join(", ", offered)));
                 }
             }
 
@@ -1632,6 +1737,17 @@ namespace WinSW.Gui.Model
             if (this.MaskedPlaces() is { Count: > 0 } masked)
             {
                 findings.Add(new EnvironmentFinding("M.Warn.MaskedValueLeft", string.Join(", ", masked)));
+            }
+
+            // Values the wrapper would stop at and this model has read as what they were meant to
+            // be. The form already shows the right thing, so nothing else would say that the file
+            // on disk still does not.
+            foreach (var repair in this.repairs)
+            {
+                if (repair.Current() is { } current)
+                {
+                    findings.Add(new EnvironmentFinding("M.Warn.ValueRepaired", repair.Place, repair.Written, current));
+                }
             }
 
             // What the wrapper puts into its own environment before it expands a path: %BASE%
@@ -1962,18 +2078,32 @@ namespace WinSW.Gui.Model
             {
                 Indent = true,
                 IndentChars = "  ",
-                // StringWriter is UTF-16; declaring anything else would be a lie in the preview.
-                OmitXmlDeclaration = false,
                 NewLineChars = "\r\n",
             };
 
-            var text = new StringWriter(CultureInfo.InvariantCulture);
+            var text = new Utf8StringWriter();
             using (var writer = XmlWriter.Create(text, settings))
             {
                 document.Save(writer);
             }
 
             return text.ToString();
+        }
+
+        /// <summary>
+        /// Says "utf-8" in the declaration, as <see cref="Save"/> does. A plain StringWriter says
+        /// "utf-16", which is true of a string in memory and wrong everywhere this one goes: the
+        /// preview promises what will be written, and copied from there into a file, which every
+        /// editor saves as UTF-8, "utf-16" makes a file neither the wrapper nor this can load.
+        /// </summary>
+        private sealed class Utf8StringWriter : StringWriter
+        {
+            public Utf8StringWriter()
+                : base(CultureInfo.InvariantCulture)
+            {
+            }
+
+            public override Encoding Encoding => Encoding.UTF8;
         }
 
         // XML helpers --------------------------------------------------------
@@ -2089,8 +2219,7 @@ namespace WinSW.Gui.Model
         /// the ordinary service the wrapper installs.
         /// </summary>
         internal static bool IsDriverStartMode(string? startMode) =>
-            string.Equals(startMode?.Trim(), "Boot", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(startMode?.Trim(), "System", StringComparison.OrdinalIgnoreCase);
+            DriverStartModes.Contains(startMode?.Trim(), StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Whether a <c>&lt;prompt&gt;</c> asks at the console, which an install from this console

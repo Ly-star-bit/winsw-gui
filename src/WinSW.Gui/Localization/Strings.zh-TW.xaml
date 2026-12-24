@@ -584,9 +584,12 @@
     <sys:String x:Key="M.Editor.ApplyXml">套用</sys:String>
     <sys:String x:Key="M.Editor.XmlApplied">XML 已套用到表單，儲存後寫入檔案。</sys:String>
     <sys:String x:Key="M.Editor.XmlInvalid">XML 無法套用：{0}</sys:String>
+    <sys:String x:Key="M.Editor.XmlEditing">正在編輯 XML，左邊的表單暫時鎖定。按「套用」寫回表單，或者直接儲存。</sys:String>
+    <sys:String x:Key="M.Editor.ReloadBody">重新載入會從磁碟讀取 {0}，還沒儲存的修改會遺失。</sys:String>
     <sys:String x:Key="M.Editor.XmlAppliedMaskKept">XML 已套用到表單，其中 {0} 處 ******** 沿用了表單中原本的值。儲存後寫入檔案。</sys:String>
     <sys:String x:Key="M.Editor.XmlAppliedMaskLeft">XML 已套用到表單，但還有 {0} 處值是 ********，表單中沒有原值可以沿用。請在 XML 預覽裡找到它們，儲存前在表單或「編輯 XML」裡填上真實的值。</sys:String>
     <sys:String x:Key="M.Warn.MaskedValueLeft">{0} 裡還是 ********：這是「複製為 AI 提示詞」時遮蔽的敏感值，貼回來後沒有原值可以填回。儲存前請填入真實的值，否則服務拿到的就是這串星號；如果是帳戶密碼，服務會登入失敗（錯誤 1069），無法啟動。</sys:String>
+    <sys:String x:Key="M.Warn.ValueRepaired">檔案裡 {0} 寫的是「{1}」，包裝器讀到會報錯。主控台按 {2} 處理；在「設定」頁儲存一次，檔案才會改正。</sys:String>
     <sys:String x:Key="M.History.Button">歷史版本</sys:String>
     <sys:String x:Key="M.History.Tip">這個檔案的早期版本：每次從本主控台儲存前自動留一份，保留最近 20 份。選一個可以先看它與目前檔案的差別，再從那裡還原。</sys:String>
     <sys:String x:Key="M.History.None">還沒有早期版本</sys:String>
@@ -807,6 +810,7 @@
     <sys:String x:Key="M.Dash.UpgradeShared">這個 wrapper 由 {0} 個服務共用。它們會被一起停止，檔案替換一次，原本在執行的會重新啟動：{1}。</sys:String>
 
     <sys:String x:Key="M.Val.FailureActionRequired">有一條失敗動作沒有選擇動作類型；請選擇 restart / reboot / none，或者刪掉這一行。</sys:String>
+    <sys:String x:Key="M.Val.UnknownValue">{0}：包裝器不認識「{1}」，服務會無法安裝或啟動。可用的值：{2}。</sys:String>
 
     <!-- The failure rows read back under them in the editor: what Windows does on each failure, the last row repeating. -->
     <sys:String x:Key="M.Recovery.NotSet">沒有失敗動作：用這個檔案安裝的服務失敗後不會自動重新啟動。對已經安裝的服務，「儲存並套用」不會變更它現有的復原設定（在 services.msc 裡設定的，或這個檔案先前的版本寫入的）。</sys:String>

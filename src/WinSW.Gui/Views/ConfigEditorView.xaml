@@ -138,7 +138,7 @@
 
             <!-- Each action keeps a bottom margin: a wrapped line has no gap of its own. -->
             <WrapPanel Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <CheckBox Margin="0,0,14,8" VerticalAlignment="Center" Content="{DynamicResource S.XMLPreview}" IsChecked="{Binding ShowPreview}" />
+                <CheckBox Margin="0,0,14,8" VerticalAlignment="Center" Content="{DynamicResource S.XMLPreview}" IsChecked="{Binding ShowPreview}" IsEnabled="{Binding IsXmlEditing, Converter={StaticResource InverseBool}}" />
                 <Button Margin="0,0,8,8" Padding="12,7" Click="OnOpenGuide" ToolTip="{DynamicResource G.OpenGuideHint}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Margin="0,0,8,0" Style="{StaticResource Icon}" Text="&#xE557;" />
@@ -236,7 +236,15 @@
                                 </ItemsControl>
                             </ScrollViewer>
                         </Border>
-                        <TabControl Background="Transparent" BorderThickness="0" DataContext="{Binding Model}">
+                        <!--
+                            Locked while the XML is being edited as text: applying that text replaces the
+                            form, and whatever had been typed here meanwhile with it.
+                        -->
+                        <TabControl
+                            Background="Transparent"
+                            BorderThickness="0"
+                            DataContext="{Binding Model}"
+                            IsEnabled="{Binding DataContext.IsXmlEditing, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource InverseBool}}">
 
                             <!-- Basics -->
                             <TabItem Header="{DynamicResource M.Tab.Basics}">

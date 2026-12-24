@@ -138,7 +138,12 @@ Across the pages:
   only recorded; a command that fails is still answered every time.
 - **Full configuration coverage**: lifecycle hooks (`prestart` … `poststop`), network drive
   mappings, and the `<extensions>` element as raw XML. The preview pane can also be switched
-  to a raw XML editor and applied back to the form.
+  to a raw XML editor and applied back to the form; the form is locked meanwhile, and saving,
+  installing or trying the configuration takes the text along without a separate *Apply*.
+- **Values the wrapper would stop at**: a log mode, failure action, priority or start mode it
+  does not know is listed as a problem before the file is saved. A switch written as `yes` or
+  `1`, or a `Roll` in place of `roll`, is read as what it was meant to be, with a note that the
+  file itself still says otherwise until it is saved; *Save & apply* and *Install* write it first.
 - **Runtime metrics** in the detail panel: uptime, CPU, memory, handles, last exit code, a
   CPU sparkline and a memory line covering the last hour at one point a minute — drawn from
   zero, so a leak shows as a climb and a wobble stays a wobble — plus what the service
@@ -230,7 +235,8 @@ Across the pages:
   on the Logs page, transient notices for action results, red borders on invalid fields,
   masked passwords with a reveal toggle, number-and-unit editors for durations, a
   collapsible icon-only rail, a resizable preview pane, and a Settings page that gathers
-  language, theme, tray and the shell verb. Closing with unsaved edits asks first.
+  language, theme, tray and the shell verb. Closing with unsaved edits asks first, and so
+  does opening another configuration over them, from whichever page, or reloading the file.
 - **Services keep to themselves**: the wizard installs into `<root>\<service id>\`, so the
   configuration and its logs never land in a folder something else owns — a Python or JDK
   installation whose next upgrade would take them along. One WinSW executable in `<root>\bin`

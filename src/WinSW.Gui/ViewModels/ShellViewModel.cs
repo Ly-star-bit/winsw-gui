@@ -101,6 +101,9 @@ namespace WinSW.Gui.ViewModels
         /// <summary>The configuration the unsaved-changes prompt stands before; null when it stands before exiting.</summary>
         private string? pathToOpen;
 
+        /// <summary>The installed service <see cref="pathToOpen"/> belongs to, when it was opened as that service's.</summary>
+        private ServiceEntry? serviceToOpen;
+
         /// <summary>The unsaved-changes prompt stands before restarting as administrator.</summary>
         private bool restartingElevated;
 
@@ -170,6 +173,7 @@ namespace WinSW.Gui.ViewModels
                 // A release fetched for an update stays where it was downloaded: "Update now"
                 // restarts into it without fetching it again, and the next start deletes it.
                 this.pathToOpen = null;
+                this.serviceToOpen = null;
                 this.restartingElevated = false;
                 this.replacementToStart = null;
                 this.UnsavedPromptVisible = false;
@@ -190,11 +194,7 @@ namespace WinSW.Gui.ViewModels
                 this.Navigate(this.Wizard);
             };
 
-            this.Tasks.OpenConfigRequested += task =>
-            {
-                this.Editor.Load(task.ConfigPath);
-                this.Navigate(this.Editor);
-            };
+            this.Tasks.OpenConfigRequested += task => this.OpenInEditor(task.ConfigPath);
 
             this.Tasks.OpenLogsRequested += task =>
             {
@@ -267,7 +267,8 @@ namespace WinSW.Gui.ViewModels
             });
             this.UpdateNowCommand = new AsyncRelayCommand(this.UpdateNowAsync, () => this.guiUpdate != null && this.CanUpdateInPlace && !this.updating);
 
-            this.Dashboard.OpenUninstalledConfigRequested += this.OpenInEditor;
+            this.Dashboard.OpenUninstalledConfigRequested += path => this.OpenInEditor(path);
+            this.Editor.OpenOverChangesRequested += path => this.OpenInEditor(path);
 
             // Nobody awaits this or the reload below, so a failure is recorded as it happens
             // rather than going nowhere.
@@ -291,6 +292,13 @@ namespace WinSW.Gui.ViewModels
 
             this.Dashboard.OpenConfigRequested += entry =>
             {
+                if (entry.ConfigPath is { } path)
+                {
+                    this.OpenInEditor(path, entry);
+                    return;
+                }
+
+                // Nothing to open, which the editor's status line says.
                 this.Editor.LoadFrom(entry);
                 this.Navigate(this.Editor);
             };
@@ -533,9 +541,10 @@ namespace WinSW.Gui.ViewModels
         /// console. The latest request is the one answered: an exit that was interrupted starts
         /// over at the next close anyway.
         /// </summary>
-        private void AskAboutUnsavedChanges(string? next, bool restart = false, Replacement? replacement = null)
+        private void AskAboutUnsavedChanges(string? next, bool restart = false, Replacement? replacement = null, ServiceEntry? service = null)
         {
             this.pathToOpen = next;
+            this.serviceToOpen = service;
             this.restartingElevated = restart;
             this.replacementToStart = replacement;
             this.Raise(nameof(this.UnsavedPromptFile));
@@ -548,9 +557,11 @@ namespace WinSW.Gui.ViewModels
         private async Task DecideUnsavedAsync(bool save)
         {
             string? next = this.pathToOpen;
+            var service = this.serviceToOpen;
             bool restart = this.restartingElevated;
             var replacement = this.replacementToStart;
             this.pathToOpen = null;
+            this.serviceToOpen = null;
             this.restartingElevated = false;
             this.replacementToStart = null;
             this.UnsavedPromptVisible = false;
@@ -580,8 +591,7 @@ namespace WinSW.Gui.ViewModels
             }
             else if (next != null)
             {
-                this.Editor.Load(next);
-                this.Navigate(this.Editor);
+                this.LoadInEditor(next, service);
             }
         }
 
@@ -662,11 +672,13 @@ namespace WinSW.Gui.ViewModels
         private string? ConfigurationToReopen => ReferenceEquals(this.currentPage, this.Editor) ? this.Editor.FilePath : null;
 
         /// <summary>
-        /// Opens a configuration no installed service uses — one given at start, or handed over
-        /// by a later launch — in the editor. Over unsaved changes to another configuration,
-        /// only once the user has said what becomes of them.
+        /// Opens a configuration in the editor: an installed service's, a desktop task's, one
+        /// picked under Open, or one given at start or handed over by a later launch. Over
+        /// unsaved changes to another configuration, only once the user has said what becomes of
+        /// them.
         /// </summary>
-        private void OpenInEditor(string path)
+        /// <param name="service">The installed service whose configuration it is, when it was opened as that.</param>
+        private void OpenInEditor(string path, ServiceEntry? service = null)
         {
             if (this.Editor.IsDirty)
             {
@@ -674,20 +686,34 @@ namespace WinSW.Gui.ViewModels
 
                 // The file being edited already: what the editor holds is newer than the disk,
                 // and reading the disk back over it would be the very loss the prompt prevents.
-                if (!IsSameFile(path, this.Editor.FilePath))
+                if (!ConfigEditorViewModel.IsSameFile(path, this.Editor.FilePath))
                 {
-                    this.AskAboutUnsavedChanges(path);
+                    this.AskAboutUnsavedChanges(path, service: service);
+                }
+                else if (service != null)
+                {
+                    this.Editor.KeepEditing(service);
                 }
 
                 return;
             }
 
-            this.Editor.Load(path);
-            this.Navigate(this.Editor);
+            this.LoadInEditor(path, service);
         }
 
-        private static bool IsSameFile(string path, string? other) =>
-            other != null && string.Equals(System.IO.Path.GetFullPath(path), System.IO.Path.GetFullPath(other), StringComparison.OrdinalIgnoreCase);
+        private void LoadInEditor(string path, ServiceEntry? service)
+        {
+            if (service != null)
+            {
+                this.Editor.LoadFrom(service);
+            }
+            else
+            {
+                this.Editor.Load(path);
+            }
+
+            this.Navigate(this.Editor);
+        }
 
         /// <summary>Icon-only rail; remembered across sessions.</summary>
         public bool IsRailCollapsed

@@ -156,7 +156,7 @@ namespace WinSW.Gui.Services
         /// </summary>
         public static RecoverySettings? FromConfig(ServiceConfigModel model)
         {
-            if (model.FailureActions.Count == 0)
+            if (model.FailureActions.Count == 0 || model.HasRepairedFailureActions)
             {
                 return null;
             }

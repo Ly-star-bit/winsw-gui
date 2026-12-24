@@ -108,6 +108,9 @@ namespace WinSW.Gui.Model
     /// <summary>An <c>&lt;onfailure action="" delay="" /&gt;</c> entry.</summary>
     public sealed class FailureAction : ObservableObject
     {
+        /// <summary>The <c>action</c> values, which the wrapper matches letter for letter.</summary>
+        public static readonly string[] Actions = { "restart", "reboot", "none" };
+
         private string action = "restart";
         private string? delay = "10 sec";
 

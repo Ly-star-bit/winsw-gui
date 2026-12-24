@@ -584,9 +584,12 @@
     <sys:String x:Key="M.Editor.ApplyXml">適用</sys:String>
     <sys:String x:Key="M.Editor.XmlApplied">XML をフォームに適用しました。保存すると書き込まれます。</sys:String>
     <sys:String x:Key="M.Editor.XmlInvalid">XML を適用できませんでした: {0}</sys:String>
+    <sys:String x:Key="M.Editor.XmlEditing">XML を編集中です。その間、左のフォームはロックされます。「適用」でフォームに反映するか、そのまま保存してください。</sys:String>
+    <sys:String x:Key="M.Editor.ReloadBody">再読み込みするとディスクから {0} を読み直します。保存していない変更は失われます。</sys:String>
     <sys:String x:Key="M.Editor.XmlAppliedMaskKept">XML をフォームに適用しました。******** のまま戻ってきた {0} 件は、フォームの元の値を残しています。保存すると書き込まれます。</sys:String>
     <sys:String x:Key="M.Editor.XmlAppliedMaskLeft">XML をフォームに適用しましたが、{0} 件の値が ******** のままで、フォームに残せる元の値がありません。XML プレビューで探し、保存する前にフォームか「XML を編集」で実際の値を入力してください。</sys:String>
     <sys:String x:Key="M.Warn.MaskedValueLeft">{0} が ******** のままです。「AI プロンプトとしてコピー」で伏せた機密値で、貼り付けた回答には戻せる元の値がありませんでした。保存する前に実際の値を入力してください。そのままではサービスにこのアスタリスクが渡され、アカウントのパスワードならログオンに失敗して起動しません (エラー 1069)。</sys:String>
+    <sys:String x:Key="M.Warn.ValueRepaired">ファイルの {0} は '{1}' になっていて、ラッパーは読み取れずにエラーになります。このコンソールでは {2} として扱います。「構成」ページで一度保存するとファイルが修正されます。</sys:String>
     <sys:String x:Key="M.History.Button">履歴</sys:String>
     <sys:String x:Key="M.History.Tip">このファイルの以前のバージョン。このコンソールから保存するたびにコピーを残し、直近 20 件を保持します。選ぶと現在のファイルとの違いを確認し、そこから復元できます。</sys:String>
     <sys:String x:Key="M.History.None">以前のバージョンはまだありません</sys:String>
@@ -807,6 +810,7 @@
     <sys:String x:Key="M.Dash.UpgradeShared">このラッパーは {0} 個のサービスで共有されています。すべて停止し、ファイルを 1 度置き換え、実行中だったものを再度開始します: {1}。</sys:String>
 
     <sys:String x:Key="M.Val.FailureActionRequired">失敗時のアクションが選択されていない行があります。restart / reboot / none のいずれかを選ぶか、行を削除してください。</sys:String>
+    <sys:String x:Key="M.Val.UnknownValue">{0}: ラッパーは '{1}' を認識できず、サービスをインストールまたは開始できません。使える値: {2}。</sys:String>
 
     <!-- The failure rows read back under them in the editor: what Windows does on each failure, the last row repeating. -->
     <sys:String x:Key="M.Recovery.NotSet">失敗時の操作はありません。このファイルからインストールしたサービスは、失敗しても再起動されません。インストール済みのサービスでは、「保存して適用」は現在の回復設定（services.msc で設定したもの、またはこのファイルの以前の版が書き込んだもの）を変更しません。</sys:String>

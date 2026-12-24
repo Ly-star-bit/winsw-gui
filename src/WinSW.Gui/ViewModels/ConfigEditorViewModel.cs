@@ -65,6 +65,12 @@ namespace WinSW.Gui.ViewModels
         private bool showPreview = true;
         private bool isXmlEditing;
         private string xmlEditorText = string.Empty;
+
+        /// <summary>The text the XML box was opened with; anything else in it is not in the form yet.</summary>
+        private string xmlEditorOriginal = string.Empty;
+
+        /// <summary>The preview is the configuration, not the reason there is none.</summary>
+        private bool previewRendered;
         private int recomputeGeneration;
         private readonly TrialRunner trial = new();
         private readonly List<string> pendingTrialLines = new();
@@ -190,14 +196,13 @@ namespace WinSW.Gui.ViewModels
                 p => Remove(this.Model.SharedDirectories, p as DriveMapping));
             this.ClearHookCommand = new RelayCommand(p => (p as ProcessCommandModel)?.Clear());
 
-            this.EnterXmlEditCommand = new RelayCommand(() =>
+            this.EnterXmlEditCommand = new RelayCommand(this.EnterXmlEdit);
+            this.ApplyXmlCommand = new RelayCommand(() => this.ApplyXml());
+            this.CancelXmlEditCommand = new RelayCommand(() =>
             {
-                this.Recompute();
-                this.XmlEditorText = this.XmlPreview;
-                this.IsXmlEditing = true;
+                this.LeaveXmlEdit();
+                this.StatusMessage = string.Empty;
             });
-            this.ApplyXmlCommand = new RelayCommand(this.ApplyXml);
-            this.CancelXmlEditCommand = new RelayCommand(() => this.IsXmlEditing = false);
 
             this.StartTrialCommand = new AsyncRelayCommand(this.StartTrialAsync, () => !this.isTrialRunning);
             this.TestProxyCommand = new AsyncRelayCommand(this.TestProxyAsync);
@@ -284,6 +289,12 @@ namespace WinSW.Gui.ViewModels
 
         /// <summary>Raised with the path after the configuration has been written to disk.</summary>
         public event Action<string>? Saved;
+
+        /// <summary>
+        /// Raised with the file picked under Open while there are unsaved changes: the shell asks
+        /// about them, as it does for a configuration opened from any other page.
+        /// </summary>
+        public event Action<string>? OpenOverChangesRequested;
 
         /// <summary>
         /// Paths inside the configuration's own folder are written as %BASE%-relative, so the
@@ -395,17 +406,37 @@ namespace WinSW.Gui.ViewModels
         // Raw XML mode ---------------------------------------------------------
 
         /// <summary>True while the preview pane is an editor instead of a read-only rendering.</summary>
+        /// <remarks>
+        /// The form is locked meanwhile, and the preview cannot be hidden: with both open to
+        /// typing, applying the one would drop what had been typed in the other.
+        /// </remarks>
         public bool IsXmlEditing
         {
             get => this.isXmlEditing;
-            private set => this.Set(ref this.isXmlEditing, value);
+            private set
+            {
+                if (this.Set(ref this.isXmlEditing, value))
+                {
+                    this.Raise(nameof(this.IsDirty));
+                }
+            }
         }
 
         public string XmlEditorText
         {
             get => this.xmlEditorText;
-            set => this.Set(ref this.xmlEditorText, value);
+            set
+            {
+                if (this.Set(ref this.xmlEditorText, value))
+                {
+                    this.Raise(nameof(this.IsDirty));
+                }
+            }
         }
+
+        /// <summary>The XML box holds something the form does not have yet.</summary>
+        private bool HasUnappliedXml =>
+            this.isXmlEditing && !string.Equals(this.xmlEditorText, this.xmlEditorOriginal, StringComparison.Ordinal);
 
         // Trial run --------------------------------------------------------------
 
@@ -486,7 +517,7 @@ namespace WinSW.Gui.ViewModels
 
         public string[] LogModes => ServiceConfigModel.LogModes;
 
-        public string[] FailureActionTypes { get; } = { "restart", "reboot", "none" };
+        public string[] FailureActionTypes => FailureAction.Actions;
 
         // Failure actions in words -----------------------------------------------
 
@@ -585,9 +616,13 @@ namespace WinSW.Gui.ViewModels
             set => this.Set(ref this.statusMessage, value);
         }
 
+        /// <summary>
+        /// There are changes the file does not have, in the form or still in the XML box. Text
+        /// typed there and not applied is as much there to lose as a field is.
+        /// </summary>
         public bool IsDirty
         {
-            get => this.isDirty;
+            get => this.isDirty || this.HasUnappliedXml;
             private set => this.Set(ref this.isDirty, value);
         }
 
@@ -603,16 +638,23 @@ namespace WinSW.Gui.ViewModels
                 return;
             }
 
-            this.Load(entry.ConfigPath);
-            this.InstalledService = entry;
+            if (this.Load(entry.ConfigPath))
+            {
+                this.InstalledService = entry;
+            }
         }
 
-        public void Load(string path)
+        /// <returns>False when it could not be read: what was open stays, as the status line says.</returns>
+        public bool Load(string path)
         {
             try
             {
                 var loaded = ServiceConfigModel.Load(path);
                 this.DismissConfirm();
+
+                // The XML box is about the configuration it was opened on. Left open, it went on
+                // showing that one, and Apply put it into the file opened after it.
+                this.LeaveXmlEdit();
                 this.Detach(this.Model);
                 this.Attach(loaded);
                 this.Model = loaded;
@@ -621,10 +663,12 @@ namespace WinSW.Gui.ViewModels
                 this.IsDirty = false;
                 this.StatusMessage = Localizer.Format("M.Editor.Loaded", Path.GetFileName(path));
                 this.Recompute();
+                return true;
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 this.StatusMessage = Localizer.Format("M.Editor.OpenFailed", Path.GetFileName(path), e.Message);
+                return false;
             }
         }
 
@@ -632,6 +676,7 @@ namespace WinSW.Gui.ViewModels
         {
             var fresh = ServiceConfigModel.CreateNew();
             this.DismissConfirm();
+            this.LeaveXmlEdit();
             this.Detach(this.Model);
             this.Attach(fresh);
             this.Model = fresh;
@@ -646,16 +691,70 @@ namespace WinSW.Gui.ViewModels
         {
             if (Dialogs.PickFile(Localizer.Get("M.Dlg.OpenConfig"), Localizer.Get("M.Filter.Config")) is { } path)
             {
-                this.Load(path);
+                this.OpenPicked(path);
             }
         }
 
+        /// <summary>Opens the file picked, unless that would drop unsaved changes without asking.</summary>
+        internal void OpenPicked(string path)
+        {
+            if (!this.IsDirty)
+            {
+                this.Load(path);
+            }
+            else if (IsSameFile(path, this.filePath))
+            {
+                // Picking the file that is open is asking for it to be read again.
+                this.Reload();
+            }
+            else
+            {
+                this.OpenOverChangesRequested?.Invoke(path);
+            }
+        }
+
+        /// <summary>
+        /// The configuration being edited was opened from a service's own row: which service it
+        /// belongs to is known from here on, and what is unsaved in it stays.
+        /// </summary>
+        public void KeepEditing(ServiceEntry entry) => this.InstalledService = entry;
+
+        internal static bool IsSameFile(string path, string? other) =>
+            other != null && string.Equals(Path.GetFullPath(path), Path.GetFullPath(other), StringComparison.OrdinalIgnoreCase);
+
         private void Reload()
         {
-            if (this.filePath != null)
+            if (this.filePath is not { } path)
             {
-                this.Load(this.filePath);
+                return;
             }
+
+            if (!this.IsDirty)
+            {
+                this.ReloadFrom(path);
+                return;
+            }
+
+            this.Ask(
+                Localizer.Get("M.Exit.Title"),
+                Localizer.Format("M.Editor.ReloadBody", Path.GetFileName(path)),
+                Localizer.Get("S.Reload"),
+                () =>
+                {
+                    this.ReloadFrom(path);
+                    return Task.CompletedTask;
+                });
+        }
+
+        /// <summary>
+        /// Reads the file again. It is the same file, so it still belongs to the service it did:
+        /// <see cref="Load"/> clears that, for a file that may be anybody's.
+        /// </summary>
+        private void ReloadFrom(string path)
+        {
+            var installed = this.installedService;
+            this.Load(path);
+            this.InstalledService = installed;
         }
 
         /// <summary>
@@ -744,6 +843,7 @@ namespace WinSW.Gui.ViewModels
                 // The form has no unsaved edits here, so the model is the file on disk.
                 loaded.KeepDeclaredFailureActions(this.Model);
 
+                this.LeaveXmlEdit();
                 this.Detach(this.Model);
                 this.Attach(loaded);
                 this.Model = loaded;
@@ -792,6 +892,11 @@ namespace WinSW.Gui.ViewModels
 
         private async Task SaveAsync()
         {
+            if (!this.TakeXmlEdits())
+            {
+                return;
+            }
+
             if (this.filePath is null)
             {
                 await this.SaveAsAsync().ConfigureAwait(true);
@@ -803,6 +908,11 @@ namespace WinSW.Gui.ViewModels
 
         private async Task SaveAsAsync()
         {
+            if (!this.TakeXmlEdits())
+            {
+                return;
+            }
+
             string suggested = string.IsNullOrWhiteSpace(this.Model.Id) ? "myapp.xml" : this.Model.Id + ".xml";
             if (Dialogs.PickSaveFile(Localizer.Get("M.Dlg.SaveConfig"), Localizer.Get("M.Filter.ConfigSave"), suggested) is { } path)
             {
@@ -828,6 +938,13 @@ namespace WinSW.Gui.ViewModels
                 ActionLog.Record("save", path, "ok");
                 this.FilePath = this.Model.FilePath;
                 this.IsDirty = false;
+                if (this.Model.HasRepairs)
+                {
+                    // The file now says what the form says; the warning that it does not goes.
+                    this.Model.ForgetRepairs();
+                    this.Recompute();
+                }
+
                 this.StatusMessage = this.installedService is null
                     ? Localizer.Format("M.Editor.Saved", path)
                     : Localizer.Format("M.Editor.SavedApply", path);
@@ -887,6 +1004,21 @@ namespace WinSW.Gui.ViewModels
         }
 
         /// <summary>
+        /// Writes the file when it is not what the form says, before the wrapper is sent to read
+        /// it: when something was edited, and when it holds values the wrapper refuses that the
+        /// form has already put right. False when it could not be written.
+        /// </summary>
+        private async Task<bool> WriteIfNeededAsync(string path)
+        {
+            if (this.IsDirty || this.Model.HasRepairs)
+            {
+                await this.WriteAsync(path).ConfigureAwait(true);
+            }
+
+            return !this.IsDirty && !this.Model.HasRepairs;
+        }
+
+        /// <summary>
         /// Says so when the configuration no longer names the service it is installed as: saved like
         /// that, the wrapper looks for a service of the new name. See <see cref="ServiceByName"/>.
         /// </summary>
@@ -915,13 +1047,9 @@ namespace WinSW.Gui.ViewModels
                 return;
             }
 
-            if (this.IsDirty)
+            if (!this.TakeXmlEdits() || !await this.WriteIfNeededAsync(this.filePath).ConfigureAwait(true))
             {
-                await this.WriteAsync(this.filePath).ConfigureAwait(true);
-                if (this.IsDirty)
-                {
-                    return;
-                }
+                return;
             }
 
             if (this.WarnIfIdDiffers())
@@ -958,13 +1086,9 @@ namespace WinSW.Gui.ViewModels
                 return;
             }
 
-            if (this.IsDirty)
+            if (!this.TakeXmlEdits() || !await this.WriteIfNeededAsync(this.filePath).ConfigureAwait(true))
             {
-                await this.WriteAsync(this.filePath).ConfigureAwait(true);
-                if (this.IsDirty)
-                {
-                    return;
-                }
+                return;
             }
 
             if (this.Model.Validate().Count > 0)
@@ -1317,9 +1441,11 @@ namespace WinSW.Gui.ViewModels
             try
             {
                 this.XmlPreview = this.Model.ToXmlString();
+                this.previewRendered = true;
             }
             catch (Exception e)
             {
+                this.previewRendered = false;
                 this.XmlPreview = Localizer.Format("M.Editor.RenderFailed", e.Message);
             }
 
@@ -1353,8 +1479,73 @@ namespace WinSW.Gui.ViewModels
                 TaskScheduler.FromCurrentSynchronizationContext());
         }
 
-        private void ApplyXml()
+        private void EnterXmlEdit()
         {
+            this.Recompute();
+            if (!this.previewRendered)
+            {
+                // Half-typed extensions: the box would open on the error message, with the
+                // configuration nowhere in it.
+                this.StatusMessage = Localizer.Get("M.Editor.FixProblems");
+                return;
+            }
+
+            this.xmlEditorOriginal = this.XmlPreview;
+            this.XmlEditorText = this.XmlPreview;
+            this.IsXmlEditing = true;
+            this.StatusMessage = Localizer.Get("M.Editor.XmlEditing");
+        }
+
+        /// <summary>Closes the XML box and lets go of what is in it.</summary>
+        private void LeaveXmlEdit()
+        {
+            this.IsXmlEditing = false;
+            this.xmlEditorOriginal = string.Empty;
+            this.XmlEditorText = string.Empty;
+        }
+
+        /// <summary>
+        /// Takes what was typed in the XML box into the form before anything is saved, installed
+        /// or run from the form, and says whether to go on.
+        /// </summary>
+        /// <remarks>
+        /// Saving used to write the form as it was before the box was opened, and say "Saved",
+        /// with the text just typed still on screen and in no file.
+        /// </remarks>
+        /// <returns>
+        /// False when the text is not a configuration, or when secrets in it still read ********:
+        /// the form has them now, but nobody has seen that said, and the next step would write
+        /// the asterisks as a password. Asked for again, it goes ahead.
+        /// </returns>
+        private bool TakeXmlEdits()
+        {
+            if (!this.HasUnappliedXml)
+            {
+                this.LeaveXmlEdit();
+                return true;
+            }
+
+            if (this.ApplyXml())
+            {
+                return true;
+            }
+
+            this.Toast?.Invoke(this.StatusMessage, true);
+            return false;
+        }
+
+        /// <summary>
+        /// Puts the XML box's text into the form. True when it is there with nothing left to say
+        /// about it: not when it is no configuration, nor when masked secrets are left in it.
+        /// </summary>
+        private bool ApplyXml()
+        {
+            if (!this.HasUnappliedXml)
+            {
+                this.LeaveXmlEdit();
+                return true;
+            }
+
             try
             {
                 var replacement = ServiceConfigModel.FromXml(this.xmlEditorText, this.filePath);
@@ -1372,15 +1563,17 @@ namespace WinSW.Gui.ViewModels
                 this.Attach(replacement);
                 this.Model = replacement;
                 this.IsDirty = true;
-                this.IsXmlEditing = false;
+                this.LeaveXmlEdit();
                 this.StatusMessage = left > 0 ? Localizer.Format("M.Editor.XmlAppliedMaskLeft", left)
                     : kept > 0 ? Localizer.Format("M.Editor.XmlAppliedMaskKept", kept)
                     : Localizer.Get("M.Editor.XmlApplied");
                 this.Recompute();
+                return left == 0;
             }
             catch (InvalidDataException e)
             {
                 this.StatusMessage = Localizer.Format("M.Editor.XmlInvalid", e.Message);
+                return false;
             }
         }
 
@@ -1432,6 +1625,11 @@ namespace WinSW.Gui.ViewModels
 
         private async Task StartTrialAsync()
         {
+            if (!this.TakeXmlEdits())
+            {
+                return;
+            }
+
             this.Recompute();
 
             // Looked for before the program starts, while nothing of this run can hold the port.
