@@ -717,6 +717,24 @@ namespace WinSW.Gui.ViewModels
                 return;
             }
 
+            // Which file each runs, asked while they are there to be asked, whether or not anybody
+            // is looking: one that ends keeps its row, with what was found out then.
+            var wanted = this.ledger.Wanted(taken.Drain.Counts.Keys);
+            try
+            {
+                await Task.Run(() => this.programs.Update(wanted, taken.ProcessOf)).ConfigureAwait(true);
+            }
+            catch (Exception e)
+            {
+                // The files go unnamed; the traffic of this reading must not go uncounted with them.
+                ErrorLog.Record("traffic programs", e);
+            }
+
+            if (!ReferenceEquals(this.trace, current))
+            {
+                return;
+            }
+
             var (from, to) = this.CountIn(taken);
             var counted = this.ledger.Latest;
             await Task.Run(() => this.history.Post(from, to, counted)).ConfigureAwait(true);
@@ -732,13 +750,6 @@ namespace WinSW.Gui.ViewModels
             }
             else if (this.OnScreen)
             {
-                if (this.IsLive)
-                {
-                    // Whether or not they are listed now, so that they are there once they are.
-                    int[] processes = this.ledger.Processes.Select(process => process.ProcessId).ToArray();
-                    await Task.Run(() => this.programs.Update(processes, taken.ProcessOf)).ConfigureAwait(true);
-                }
-
                 await this.ShowLatestAsync().ConfigureAwait(true);
             }
         }
@@ -746,7 +757,7 @@ namespace WinSW.Gui.ViewModels
         /// <summary>Adds a reading to the live figures, and returns the time it is of.</summary>
         internal (DateTime From, DateTime To) CountIn(TrafficReading taken)
         {
-            this.ledger.Post(taken.Drain.Counts, taken.Services, taken.NameOf);
+            this.ledger.Post(taken.Drain.Counts, taken.Services, taken.NameOf, this.programs.Of);
             this.elapsed = taken.Drain.Elapsed;
 
             // Where the last reading ended, so that no two overlap — unless the clock was set, and
@@ -871,7 +882,7 @@ namespace WinSW.Gui.ViewModels
 
             if (this.selected is { } chosen)
             {
-                // Not when the rows are of the other kind by now, or the process has ended.
+                // Not when the rows are of the other kind by now.
                 if (this.IsListed(chosen) && (this.ListsProcesses ? this.ledger.ProcessOf(chosen) != null : chosen.ProcessId is null))
                 {
                     names.TryAdd(chosen, NameOf(chosen));
@@ -883,7 +894,7 @@ namespace WinSW.Gui.ViewModels
                 }
             }
 
-            var processes = this.ledger.Processes.ToLookup(process => process.Key);
+            var processes = this.ledger.Processes.Where(process => !process.HasEnded).ToLookup(process => process.Key);
 
             foreach (var (key, name) in names)
             {
@@ -932,17 +943,18 @@ namespace WinSW.Gui.ViewModels
         /// </summary>
         private void Describe(TrafficItem row, string name, ProcessTraffic process, string owner)
         {
-            var program = this.programs.Of(process.ProcessId);
+            var program = process.Program ?? RunningProgram.Unknown;
+            string ended = process.HasEnded ? Localizer.Get("M.Traffic.Exited") : string.Empty;
 
             row.DisplayName = IsScript(program, process) ? name + " · " + program.FileName : name;
             row.Owner = owner;
             row.File = program.File;
             row.Directory = program.Directory;
             row.CommandLine = program.CommandLine;
-            row.IsRunning = this.IsCounting;
-            row.Detail = Join(" · ", owner, (program.File + " " + program.Arguments).Trim());
+            row.IsRunning = this.IsCounting && !process.HasEnded;
+            row.Detail = Join(" · ", ended, owner, (program.File + " " + program.Arguments).Trim());
             row.ProcessIds = new[] { process.ProcessId };
-            row.Processes = Join(Environment.NewLine, row.DisplayName, owner, program.File, program.CommandLine, row.DirectoryText);
+            row.Processes = Join(Environment.NewLine, row.DisplayName, ended, owner, program.File, program.CommandLine, row.DirectoryText);
         }
 
         private static string Join(string between, params string[] parts) => string.Join(between, parts.Where(part => part.Length > 0));
@@ -1007,14 +1019,14 @@ namespace WinSW.Gui.ViewModels
             return row.DisplayName + Environment.NewLine + string.Join(Environment.NewLine, lines) + (processes.Count > Most ? Environment.NewLine + "…" : string.Empty);
 
             string NameOf(ProcessTraffic process) =>
-                this.programs.Of(process.ProcessId) is var program && IsScript(program, process) ? process.Name + " " + program.File : process.Name;
+                process.Program is { } program && IsScript(program, process) ? process.Name + " " + program.File : process.Name;
         }
 
         /// <summary>The chart, and the figures over it, of the row selected or of every row in the list.</summary>
         private void ShowChart()
         {
-            // All of the processes is all of the services and programs: a process that has ended is
-            // off the list, and what it sent is not to vanish from the chart with it.
+            // All of the processes is all of the services and programs, which have traffic as well
+            // that no process could be named for.
             var keys = (this.SelectedRow is { } row ? new[] { row.Key } :
                 this.ListsProcesses && this.filterNeedle.Length == 0 ? this.KnownKeys.Where(this.IsListed) :
                 this.Rows.Select(item => item.Key)).ToHashSet();

@@ -986,7 +986,7 @@
     <sys:String x:Key="M.Traffic.IncludeLocal">計入本機內部通訊</sys:String>
     <sys:String x:Key="M.Traffic.IncludeLocalTip">本機上的程式透過 127.0.0.1 或本機自己的位址互相通訊，例如 Web 伺服器把請求轉給後面的程式，或者程式走本機代理。這部分不經過網路卡，收發雙方各算一次，資源監視器也會列出來。取消勾選就只看進出本機的流量，只有內部通訊的程式不再顯示。兩部分一直分開統計，可以隨時切換。</sys:String>
     <sys:String x:Key="M.Traffic.Reset">歸零</sys:String>
-    <sys:String x:Key="M.Traffic.ResetTip">「即時」裡的累計從零重新開始，統計不中斷，已儲存的歷史不受影響。</sys:String>
+    <sys:String x:Key="M.Traffic.ResetTip">「即時」裡的累計從零重新開始，已結束的處理程序從清單中移除。統計不中斷，已儲存的歷史不受影響。</sys:String>
     <sys:String x:Key="M.Traffic.Start">開始統計</sys:String>
     <sys:String x:Key="M.Traffic.StartTip">從零開始統計，並儲存歷史。</sys:String>
     <sys:String x:Key="M.Traffic.Stop">停止統計</sys:String>
@@ -1008,10 +1008,11 @@
     <sys:String x:Key="M.Traffic.ShowPrograms">顯示其他程式</sys:String>
     <sys:String x:Key="M.Traffic.ShowProgramsTip">把不是由這裡的服務啟動的程式也列出來，依程式檔名合併，例如手動執行或由其他工具啟動的 python.exe。滑鼠停在某一列上，可以看到它的每個處理程序。</sys:String>
     <sys:String x:Key="M.Traffic.ByProcess">依處理程序顯示</sys:String>
-    <sys:String x:Key="M.Traffic.ByProcessTip">每個處理程序單獨一列，寫明 PID、屬於哪個服務、正在執行的檔案的完整路徑和工作目錄：python.exe、node.exe、java.exe 這類顯示它執行的指令碼，其他程式顯示程式檔案本身。Windows 目錄裡的系統程式不讀取工作目錄。可以和資源監視器逐個對照。點擊某一列，會在圖表上方列出這些內容，可以複製，或在檔案總管中開啟。只用於「即時」：歷史只依服務和程式名稱儲存。處理程序結束後，它的那一列會消失，但流量仍計在上面的圖表和合計裡。</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcessTip">每個處理程序單獨一列，寫明 PID、屬於哪個服務、正在執行的檔案的完整路徑和工作目錄：python.exe、node.exe、java.exe 這類顯示它執行的指令碼，其他程式顯示程式檔案本身。Windows 目錄裡的系統程式不讀取工作目錄。可以和資源監視器逐個對照。點擊某一列，會在圖表上方列出這些內容，可以複製，或在檔案總管中開啟。已結束的處理程序仍留在清單裡，標為「已結束」，直到清零（最多保留流量最大的 200 個）。只用於「即時」：歷史只依服務和程式名稱儲存。</sys:String>
     <sys:String x:Key="M.Traffic.File">執行檔案</sys:String>
     <sys:String x:Key="M.Traffic.Directory">工作目錄：{0}</sys:String>
     <sys:String x:Key="M.Traffic.ProcessHeading">處理程序</sys:String>
+    <sys:String x:Key="M.Traffic.Exited">已結束</sys:String>
     <sys:String x:Key="M.Traffic.Id">PID</sys:String>
     <sys:String x:Key="M.Traffic.Owner">所屬</sys:String>
     <sys:String x:Key="M.Traffic.WorkingDirectory">工作目錄</sys:String>

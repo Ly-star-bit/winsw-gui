@@ -997,7 +997,7 @@
     <sys:String x:Key="M.Traffic.IncludeLocal">Include traffic within this machine</sys:String>
     <sys:String x:Key="M.Traffic.IncludeLocalTip">Programs on this machine talking to each other, over 127.0.0.1 or its own address: a web server passing requests on to the program behind it, or a program going through a proxy on this machine. It uses no network card, is counted once on each side, and is listed by Resource Monitor too. Clear this to see only what enters and leaves the machine; programs with nothing else are then not listed. Both are counted throughout, so this can be switched at any time.</sys:String>
     <sys:String x:Key="M.Traffic.Reset">Reset</sys:String>
-    <sys:String x:Key="M.Traffic.ResetTip">Starts the live sums over from zero and goes on counting. The history is kept.</sys:String>
+    <sys:String x:Key="M.Traffic.ResetTip">Starts the live sums over from zero and takes the ended processes off the list. Counting goes on, and the history is kept.</sys:String>
     <sys:String x:Key="M.Traffic.Start">Start counting</sys:String>
     <sys:String x:Key="M.Traffic.StartTip">Counts from zero and records the history.</sys:String>
     <sys:String x:Key="M.Traffic.Stop">Stop counting</sys:String>
@@ -1019,10 +1019,11 @@
     <sys:String x:Key="M.Traffic.ShowPrograms">Show other programs</sys:String>
     <sys:String x:Key="M.Traffic.ShowProgramsTip">Also lists programs that no service here started, by the name of the executable: a python.exe started by hand or by another tool, for example. Point at a row to see each of its processes.</sys:String>
     <sys:String x:Key="M.Traffic.ByProcess">List each process</sys:String>
-    <sys:String x:Key="M.Traffic.ByProcessTip">A row for each process, with its PID, the service it belongs to, the full path of the file it runs and its working directory: for python.exe, node.exe, java.exe and the like the script they were given, for other programs the program itself. The working directory of Windows’ own programs is not read. To compare with Resource Monitor one by one. Click a row to have all of it written out over the chart, to copy or to open in Explorer. For the live figures only: the history is kept by service and program name. A process that ends leaves the list, but its traffic stays in the chart and the sums above.</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcessTip">A row for each process, with its PID, the service it belongs to, the full path of the file it runs and its working directory: for python.exe, node.exe, java.exe and the like the script they were given, for other programs the program itself. The working directory of Windows’ own programs is not read. To compare with Resource Monitor one by one. Click a row to have all of it written out over the chart, to copy or to open in Explorer. A process that ends stays in the list, marked as ended, until the sums are reset; the 200 with the most traffic are kept. For the live figures only: the history is kept by service and program name.</sys:String>
     <sys:String x:Key="M.Traffic.File">File it runs</sys:String>
     <sys:String x:Key="M.Traffic.Directory">Working directory: {0}</sys:String>
     <sys:String x:Key="M.Traffic.ProcessHeading">Process</sys:String>
+    <sys:String x:Key="M.Traffic.Exited">Ended</sys:String>
     <sys:String x:Key="M.Traffic.Id">PID</sys:String>
     <sys:String x:Key="M.Traffic.Owner">Belongs to</sys:String>
     <sys:String x:Key="M.Traffic.WorkingDirectory">Working directory</sys:String>

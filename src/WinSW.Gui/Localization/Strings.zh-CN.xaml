@@ -986,7 +986,7 @@
     <sys:String x:Key="M.Traffic.IncludeLocal">计入本机内部通信</sys:String>
     <sys:String x:Key="M.Traffic.IncludeLocalTip">本机上的程序通过 127.0.0.1 或本机自己的地址互相通信，例如 Web 服务器把请求转给后面的程序，或者程序走本机代理。这部分不经过网卡，收发双方各算一次，资源监视器也会列出来。取消勾选就只看进出本机的流量，只有内部通信的程序不再显示。两部分一直分开统计，可以随时切换。</sys:String>
     <sys:String x:Key="M.Traffic.Reset">清零</sys:String>
-    <sys:String x:Key="M.Traffic.ResetTip">“实时”里的累计从零重新开始，统计不中断，已保存的历史不受影响。</sys:String>
+    <sys:String x:Key="M.Traffic.ResetTip">“实时”里的累计从零重新开始，已结束的进程从列表中移除。统计不中断，已保存的历史不受影响。</sys:String>
     <sys:String x:Key="M.Traffic.Start">开始统计</sys:String>
     <sys:String x:Key="M.Traffic.StartTip">从零开始统计，并保存历史。</sys:String>
     <sys:String x:Key="M.Traffic.Stop">停止统计</sys:String>
@@ -1008,10 +1008,11 @@
     <sys:String x:Key="M.Traffic.ShowPrograms">显示其他程序</sys:String>
     <sys:String x:Key="M.Traffic.ShowProgramsTip">把不是由这里的服务启动的程序也列出来，按程序文件名合并，例如手动运行或由其他工具启动的 python.exe。鼠标停在某一行上，可以看到它的每个进程。</sys:String>
     <sys:String x:Key="M.Traffic.ByProcess">按进程显示</sys:String>
-    <sys:String x:Key="M.Traffic.ByProcessTip">每个进程单独一行，写明 PID、属于哪个服务、正在运行的文件的完整路径和工作目录：python.exe、node.exe、java.exe 这类显示它运行的脚本，其他程序显示程序文件本身。Windows 目录里的系统程序不读取工作目录。可以和资源监视器逐个对照。点击某一行，会在图表上方列出这些内容，可以复制，或在资源管理器中打开。只用于“实时”：历史只按服务和程序名保存。进程结束后，它的行会消失，但流量仍计在上面的图表和合计里。</sys:String>
+    <sys:String x:Key="M.Traffic.ByProcessTip">每个进程单独一行，写明 PID、属于哪个服务、正在运行的文件的完整路径和工作目录：python.exe、node.exe、java.exe 这类显示它运行的脚本，其他程序显示程序文件本身。Windows 目录里的系统程序不读取工作目录。可以和资源监视器逐个对照。点击某一行，会在图表上方列出这些内容，可以复制，或在资源管理器中打开。结束的进程仍留在列表里，标为“已结束”，直到清零（最多保留流量最大的 200 个）。只用于“实时”：历史只按服务和程序名保存。</sys:String>
     <sys:String x:Key="M.Traffic.File">执行文件</sys:String>
     <sys:String x:Key="M.Traffic.Directory">工作目录：{0}</sys:String>
     <sys:String x:Key="M.Traffic.ProcessHeading">进程</sys:String>
+    <sys:String x:Key="M.Traffic.Exited">已结束</sys:String>
     <sys:String x:Key="M.Traffic.Id">PID</sys:String>
     <sys:String x:Key="M.Traffic.Owner">所属</sys:String>
     <sys:String x:Key="M.Traffic.WorkingDirectory">工作目录</sys:String>

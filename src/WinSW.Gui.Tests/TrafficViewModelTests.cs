@@ -147,19 +147,29 @@ namespace WinSW.Gui.Tests
             Assert.Equal(new[] { 29_000.0, 12_000 }, this.page.Chart!.Points.Select(point => point.ReceiveRate));
         }
 
-        /// <summary>It leaves the list, and what it received stays in the chart of everything.</summary>
+        /// <summary>Which process used the traffic is asked as often after it has finished as before.</summary>
         [Fact]
-        public void AProcessThatEndsIsNoLongerSelected()
+        public void AProcessThatEndsStaysListedAndSelectedUntilTheSumsAreReset()
         {
+            this.programs.Update(Machine.Keys, processId => Machine.TryGetValue(processId, out var name) ? new ProcessRecord(processId, 0, name, null, default, 0, 0) : null);
             this.page.ByProcess = true;
             this.Read(Machine, (Exports, 0, 2_000), (First, 0, 56_000));
-            this.page.SelectedRow = this.Row("python.exe (15772)");
+            this.page.SelectedRow = this.Row("python.exe (15772) · main.py");
 
             this.Read(Machine.Where(process => process.Key != First).ToDictionary(process => process.Key, process => process.Value), (Exports, 0, 4_000));
 
-            Assert.False(this.page.HasSelection);
-            Assert.Equal(new[] { "python.exe (6124)" }, this.Names);
-            Assert.Equal(new[] { 29_000.0, 2_000 }, this.page.Chart!.Points.Select(point => point.ReceiveRate));
+            var row = this.Row("python.exe (15772) · main.py");
+            Assert.Same(row, this.page.SelectedRow);
+            Assert.False(row.IsRunning);
+            Assert.Equal(56_000, row.Received);
+            Assert.Equal(0, row.ReceiveRate);
+            Assert.Equal(@"D:\apps\15772\main.py", this.page.SelectedFile);
+            Assert.Equal(@"D:\web", this.page.SelectedDirectory);
+            Assert.Equal(new[] { 28_000.0, 0 }, this.page.Chart!.Points.Select(point => point.ReceiveRate));
+
+            // By the service, the process is not counted among those it has.
+            this.page.ByProcess = false;
+            Assert.Equal(new[] { Exports }, this.Row("EXPORTS").ProcessIds);
         }
 
         [Fact]

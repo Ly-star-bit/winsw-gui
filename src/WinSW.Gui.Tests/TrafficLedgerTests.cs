@@ -104,9 +104,9 @@ namespace WinSW.Gui.Tests
             Assert.Equal(30, this.ledger.TotalOf(TrafficKey.Program(string.Empty)).Network.Sent);
         }
 
-        /// <summary>Each process's own share, for as long as it runs.</summary>
+        /// <summary>Each process's own share, which stays once it has ended.</summary>
         [Fact]
-        public void TheProcessesBehindASumAreKnownWhileTheyRun()
+        public void TheProcessesBehindASumAreKnown()
         {
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 20, 21 }, (10, 1), (20, 26), (21, 27));
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 20 }, (20, 4));
@@ -116,8 +116,9 @@ namespace WinSW.Gui.Tests
                 {
                     new ProcessTraffic(10, "python.exe", TrafficKey.Service("web"), Sent(1), default),
                     new ProcessTraffic(20, "python.exe", TrafficKey.Program("python.exe"), Sent(30), Sent(4)),
+                    new ProcessTraffic(21, "python.exe", TrafficKey.Program("python.exe"), Sent(27), default, HasEnded: true),
                 },
-                this.ledger.Processes.OrderBy(process => process.ProcessId));
+                this.ledger.Processes.OrderBy(process => process.ProcessId).Select(process => process with { Program = null }));
         }
 
         [Fact]
@@ -136,9 +137,64 @@ namespace WinSW.Gui.Tests
             Assert.Null(this.ledger.ProcessOf(new TrafficKey(false, "node.exe", 20)));
 
             this.Post(new[] { Service("web", 10) }, exists: new[] { 10, 21 });
-            Assert.Null(this.ledger.ProcessOf(one));
-            Assert.Equal(default, this.ledger.TotalOf(one));
+            Assert.True(this.ledger.ProcessOf(one)!.Value.HasEnded);
+            Assert.Equal(30, this.ledger.TotalOf(one).Network.Sent);
+            Assert.Equal(0, this.ledger.LatestOf(one).Network.Sent);
             Assert.Equal(57, this.ledger.TotalOf(TrafficKey.Program("python.exe")).Network.Sent);
+        }
+
+        /// <summary>Its last events are its own, though it is no longer there to be named.</summary>
+        [Fact]
+        public void WhatArrivesAfterAProcessHasEndedIsStillItsOwn()
+        {
+            this.Post(Array.Empty<ServiceProcesses>(), exists: new[] { 20 }, (20, 26));
+            this.Post(Array.Empty<ServiceProcesses>(), exists: Array.Empty<int>(), (20, 4));
+
+            var one = new TrafficKey(false, "python.exe", 20);
+            Assert.Equal(30, this.ledger.TotalOf(one).Network.Sent);
+            Assert.Equal(4, this.ledger.LatestOf(one).Network.Sent);
+            Assert.Equal(30, this.ledger.TotalOf(TrafficKey.Program("python.exe")).Network.Sent);
+
+            this.Post(Array.Empty<ServiceProcesses>(), exists: Array.Empty<int>(), (20, 1));
+            Assert.Equal(31, this.ledger.TotalOf(one).Network.Sent);
+
+            // Two readings on, the number is anybody's.
+            this.Post(Array.Empty<ServiceProcesses>(), exists: Array.Empty<int>(), (20, 100));
+            Assert.Equal(31, this.ledger.TotalOf(one).Network.Sent);
+        }
+
+        [Fact]
+        public void AnIdUsedAgainIsAnotherProcess()
+        {
+            this.Post(Array.Empty<ServiceProcesses>(), exists: new[] { 20 }, (20, 26));
+            this.Post(Array.Empty<ServiceProcesses>(), exists: Array.Empty<int>());
+            this.Post(Array.Empty<ServiceProcesses>(), exists: new[] { 20 }, (20, 5));
+            this.Post(Array.Empty<ServiceProcesses>(), exists: Array.Empty<int>());
+
+            var processes = this.ledger.Processes.OrderBy(process => process.Use).ToList();
+            Assert.Equal(new long[] { 26, 5 }, processes.Select(process => process.Total.Network.Sent));
+            Assert.NotEqual(processes[0].OwnKey, processes[1].OwnKey);
+            Assert.Equal(26, this.ledger.TotalOf(processes[0].OwnKey).Network.Sent);
+            Assert.Equal(5, this.ledger.TotalOf(processes[1].OwnKey).Network.Sent);
+        }
+
+        /// <summary>A machine that starts a script every minute does not fill the list; the big ones stay.</summary>
+        [Fact]
+        public void OnlySoManyEndedProcessesAreKept()
+        {
+            this.Post(Array.Empty<ServiceProcesses>(), exists: new[] { 1000 }, (1000, 1_000_000));
+            for (int processId = 1001; processId <= 1000 + TrafficLedger.MostEnded + 5; processId++)
+            {
+                this.Post(Array.Empty<ServiceProcesses>(), exists: new[] { processId }, (processId, processId));
+            }
+
+            this.Post(Array.Empty<ServiceProcesses>(), exists: Array.Empty<int>());
+
+            var kept = this.ledger.Processes.Select(process => process.ProcessId).ToHashSet();
+            Assert.Equal(TrafficLedger.MostEnded, kept.Count);
+            Assert.Contains(1000, kept);
+            Assert.DoesNotContain(1001, kept);
+            Assert.Contains(1000 + TrafficLedger.MostEnded + 5, kept);
         }
 
         /// <summary>The history is given the sums alone: with the processes among them everything would be there twice.</summary>
