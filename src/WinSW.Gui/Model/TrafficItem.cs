@@ -6,12 +6,12 @@ using WinSW.Gui.Services;
 
 namespace WinSW.Gui.Model
 {
-    /// <summary>One thing known of the selected process, and what it is called.</summary>
+    /// <summary>One thing known of the selected process or file, and what it is called.</summary>
     public sealed record TrafficFact(string Label, string Value);
 
     /// <summary>
-    /// One row of the Traffic page: a service, a program no service on the list started, or a single
-    /// process of either.
+    /// One row of the Traffic page: a service, a program no service on the list started, a single
+    /// process of either, or one file they ran.
     /// </summary>
     public sealed class TrafficItem : ObservableObject
     {
@@ -52,7 +52,7 @@ namespace WinSW.Gui.Model
         /// <summary>Every process the row is of, for the search: the second line has room for a few.</summary>
         public IReadOnlyCollection<int> ProcessIds { get; set; } = Array.Empty<int>();
 
-        /// <summary>The full path of the file a single process runs; empty when it is not known, or the row is of more than one.</summary>
+        /// <summary>The full path of the file of a single process or a file's row; empty when it is not known, or the row is of more than one.</summary>
         public string File { get; set; } = string.Empty;
 
         /// <summary>The working directory beside <see cref="File"/>.</summary>
@@ -71,7 +71,7 @@ namespace WinSW.Gui.Model
         /// <summary>The row's third line; empty without a directory.</summary>
         public string DirectoryText => this.directoryText;
 
-        /// <summary>The service or the program a single process is part of.</summary>
+        /// <summary>The service or the program a single process or a file is part of.</summary>
         public string Owner { get; set; } = string.Empty;
 
         /// <summary>How a single process was started, with the secrets masked.</summary>

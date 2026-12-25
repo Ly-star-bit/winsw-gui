@@ -246,7 +246,7 @@
                     PlaceholderText="{DynamicResource M.Ph.Search}"
                     Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
                 <CheckBox MinWidth="0" Margin="0,0,14,4" VerticalAlignment="Center" Content="{DynamicResource M.Traffic.ShowPrograms}" IsChecked="{Binding ShowPrograms}" ToolTip="{DynamicResource M.Traffic.ShowProgramsTip}" />
-                <CheckBox MinWidth="0" Margin="0,0,14,4" VerticalAlignment="Center" Content="{DynamicResource M.Traffic.ByProcess}" IsChecked="{Binding ByProcess}" ToolTip="{DynamicResource M.Traffic.ByProcessTip}" Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}" />
+                <CheckBox MinWidth="0" Margin="0,0,14,4" VerticalAlignment="Center" Content="{Binding ByProcessText}" IsChecked="{Binding ByProcess}" ToolTip="{Binding ByProcessTip}" />
                 <CheckBox MinWidth="0" Margin="0,0,14,4" VerticalAlignment="Center" Content="{DynamicResource M.Traffic.IncludeLocal}" IsChecked="{Binding IncludeLocal}" ToolTip="{DynamicResource M.Traffic.IncludeLocalTip}" />
                 <Button Margin="0,0,8,4" Padding="12,6" Command="{Binding ResetCommand}" ToolTip="{DynamicResource M.Traffic.ResetTip}" Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">

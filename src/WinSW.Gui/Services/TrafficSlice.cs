@@ -123,6 +123,51 @@ namespace WinSW.Gui.Services
             }
         }
 
+        /// <summary>
+        /// Puts what a service or a program has beyond its files' parts down to the unknown file — what
+        /// was recorded before files were — so that the files add up to it.
+        /// </summary>
+        public void FillUnknownFiles()
+        {
+            var named = new Dictionary<TrafficKey, TrafficCount[]>();
+            foreach (var (key, series) in this.counts)
+            {
+                if (key.File is null)
+                {
+                    continue;
+                }
+
+                var whole = key with { File = null };
+                if (!named.TryGetValue(whole, out var sums))
+                {
+                    named.Add(whole, sums = new TrafficCount[this.steps.Count]);
+                }
+
+                for (int i = 0; i < series.Length; i++)
+                {
+                    sums[i] += series[i];
+                }
+            }
+
+            foreach (var (key, series) in new List<KeyValuePair<TrafficKey, TrafficCount[]>>(this.counts))
+            {
+                if (!key.IsWhole)
+                {
+                    continue;
+                }
+
+                var sums = named.GetValueOrDefault(key);
+                for (int i = 0; i < series.Length; i++)
+                {
+                    var rest = sums is null ? series[i] : series[i].Beyond(sums[i]);
+                    if (rest != default)
+                    {
+                        this.Add(i, key with { File = RunningFile.Unknown }, rest);
+                    }
+                }
+            }
+        }
+
         public TrafficCount TotalOf(TrafficKey key)
         {
             var total = default(TrafficCount);

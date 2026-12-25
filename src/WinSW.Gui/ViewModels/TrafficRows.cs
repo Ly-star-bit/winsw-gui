@@ -52,6 +52,8 @@ namespace WinSW.Gui.ViewModels
                     : matching.OrderBy(row => row.DisplayName, StringComparer.CurrentCultureIgnoreCase))
                     .ThenByDescending(row => row.Key.IsService)
                     .ThenBy(row => row.Key.Name, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(row => row.Detail, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(row => row.Directory, StringComparer.OrdinalIgnoreCase)
                     .ToList();
             }
 
@@ -68,6 +70,8 @@ namespace WinSW.Gui.ViewModels
                 .ThenBy(row => row.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                 .ThenByDescending(row => row.Key.IsService)
                 .ThenBy(row => row.Key.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Detail, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Directory, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
 

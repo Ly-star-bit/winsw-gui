@@ -188,22 +188,55 @@ namespace WinSW.Gui.Tests
             Assert.Equal(new[] { "python.exe", "EXPORTS", "Idle" }, this.Names);
         }
 
-        /// <summary>The history has no processes to show, and the live figures have them again afterwards.</summary>
+        /// <summary>The history has no processes to show but the files they ran; live, the processes are back.</summary>
         [Fact]
-        public async Task TheOtherRangesListServicesAndPrograms()
+        public async Task TheOtherRangesListTheFilesThatWereRun()
         {
-            this.page.ByProcess = true;
-            this.Read(Machine, (Exports, 1, 1), (First, 1, 1));
+            var history = new TrafficHistory(Path.Combine(this.directory, "traffic"));
+            Assert.True(history.Open());
+            var exports = TrafficKey.Service("exports");
+            var python = TrafficKey.Program("python.exe");
+            var sent = (long bytes) => new TrafficCount(new TrafficBytes(bytes, 0), default);
+            var from = DateTime.UtcNow.AddMinutes(-5);
+            history.Post(from, from.AddSeconds(2), new Dictionary<TrafficKey, TrafficCount>
+            {
+                [exports] = sent(300),
+                [exports with { File = new RunningFile(@"D:\apps\export\main.py", @"D:\apps\export") }] = sent(300),
+                [python] = sent(70),
+                [python with { File = new RunningFile(@"D:\apps\sync\job.py", @"D:\apps\sync") }] = sent(70),
+            });
+            history.Close();
 
+            this.page.ByProcess = true;
             this.page.RangeCommand.Execute(nameof(TrafficRange.Hour));
-            for (int i = 0; i < 500 && !this.Names.Contains("EXPORTS"); i++)
+            for (int i = 0; i < 500 && this.page.Rows.Count == 0; i++)
             {
                 await Task.Delay(10);
             }
 
+            Assert.Equal(new[] { "main.py", "job.py" }, this.Names);
+            Assert.Equal(300, this.Row("main.py").Sent);
+            Assert.Equal(@"EXPORTS · D:\apps\export\main.py", this.Row("main.py").Detail);
+            Assert.Equal(@"D:\apps\export", this.Row("main.py").Directory);
+
+            this.page.SelectedRow = this.Row("job.py");
+            Assert.Equal(@"D:\apps\sync\job.py", this.page.SelectedFile);
+            Assert.Equal(@"D:\apps\sync", this.page.SelectedDirectory);
+            Assert.Equal(70, this.page.Chart!.Points.Sum(point => point.Bytes.Sent));
+
+            this.page.SelectedRow = null;
+            Assert.Equal(370, this.page.Chart!.Points.Sum(point => point.Bytes.Sent));
+
+            this.page.ShowPrograms = false;
+            Assert.Equal(new[] { "main.py" }, this.Names);
+
+            this.page.ByProcess = false;
             Assert.Equal(new[] { "EXPORTS", "Idle" }, this.Names);
 
+            this.page.ByProcess = true;
+            this.page.ShowPrograms = true;
             this.page.RangeCommand.Execute(nameof(TrafficRange.Live));
+            this.Read(Machine, (Exports, 1, 1), (First, 1, 1));
             Assert.Equal(new[] { "python.exe (15772)", "python.exe (6124)" }, this.Names);
         }
 

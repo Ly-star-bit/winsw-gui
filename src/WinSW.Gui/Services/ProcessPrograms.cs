@@ -27,8 +27,9 @@ namespace WinSW.Gui.Services
     /// is asked once, since the answer does not change while it runs.
     /// </summary>
     /// <remarks>
-    /// For the screen alone, and with the secrets masked that can be seen for one: a list with
-    /// everybody's command line in it is just what ends up in a screenshot.
+    /// Command lines are for the screen alone, and with the secrets masked that can be seen for one:
+    /// a list with everybody's command line in it is just what ends up in a screenshot. The file and
+    /// the directory are kept in the traffic history too.
     /// </remarks>
     public sealed class ProcessPrograms
     {

@@ -26,6 +26,15 @@ namespace WinSW.Gui.Services
 
         public static TrafficCount operator +(TrafficCount left, TrafficCount right) =>
             new(left.Network + right.Network, left.Local + right.Local);
+
+        /// <summary>What there is here that <paramref name="other"/> does not account for.</summary>
+        public TrafficCount Beyond(TrafficCount other)
+        {
+            return new TrafficCount(Rest(this.Network, other.Network), Rest(this.Local, other.Local));
+
+            static TrafficBytes Rest(TrafficBytes of, TrafficBytes less) =>
+                new(Math.Max(0, of.Sent - less.Sent), Math.Max(0, of.Received - less.Received));
+        }
     }
 
     /// <summary>

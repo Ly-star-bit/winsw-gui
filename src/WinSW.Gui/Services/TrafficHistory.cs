@@ -16,7 +16,9 @@ namespace WinSW.Gui.Services
     /// One text file per UTC day, only ever added to, a line for everything that had traffic in a
     /// minute: the minute, whose it is, and four figures. A minute with none still has a line saying
     /// that it was counted, so that a time the console was not running can be told from a quiet one.
-    /// The names are those of services and executables; no addresses are kept, and no command lines.
+    /// Beside each service's and program's line are those of the files its processes ran, which add
+    /// up to it. The names are those of services and executables, and the paths those of the files
+    /// and working directories; no addresses are kept, and no command lines.
     /// </para>
     /// <para>
     /// A busy machine makes a few megabytes of it a day. After a week a day's minutes are added up
@@ -112,6 +114,7 @@ namespace WinSW.Gui.Services
                 long current = MinuteOf(to);
                 double length = (to - from).TotalSeconds;
                 double before = 0;
+                var detailed = counts.Keys.Where(key => key.File != null).Select(key => key with { File = null }).ToHashSet();
 
                 for (long minute = MinuteOf(from); minute <= current; minute++)
                 {
@@ -130,7 +133,18 @@ namespace WinSW.Gui.Services
                     tally.Seconds += (after - before) * length;
                     foreach (var (key, count) in counts)
                     {
-                        tally.Add(key, Part(count, before, after));
+                        if (key.File != null)
+                        {
+                            // The whole is made up of the files' parts, or rounding would have them
+                            // fall a byte short of it.
+                            var part = Part(count, before, after);
+                            tally.Add(key, part);
+                            tally.Add(key with { File = null }, part);
+                        }
+                        else if (!detailed.Contains(key))
+                        {
+                            tally.Add(key, Part(count, before, after));
+                        }
                     }
 
                     before = after;
@@ -176,6 +190,7 @@ namespace WinSW.Gui.Services
                 }
             }
 
+            slice.FillUnknownFiles();
             return slice;
         }
 
@@ -264,10 +279,19 @@ namespace WinSW.Gui.Services
             text.Append(culture, $"{minute}\tT\t{tally.Seconds:0.###}\n");
             foreach (var (key, count) in tally.Counts)
             {
-                // A tab in a name would be taken for the end of it.
-                string name = key.Name.Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ');
-                text.Append(culture, $"{minute}\t{(key.IsService ? 'S' : 'P')}\t{name}\t{count.Network.Sent}\t{count.Network.Received}\t{count.Local.Sent}\t{count.Local.Received}\n");
+                string kind = key.IsService ? "S" : "P";
+                string whose = Field(key.Name);
+                if (key.File is { } file)
+                {
+                    kind += "F";
+                    whose += "\t" + Field(file.Path) + "\t" + Field(file.Directory);
+                }
+
+                text.Append(culture, $"{minute}\t{kind}\t{whose}\t{count.Network.Sent}\t{count.Network.Received}\t{count.Local.Sent}\t{count.Local.Received}\n");
             }
+
+            // A tab in a name would be taken for the end of it.
+            static string Field(string text) => text.Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ');
         }
 
         private static void Append(string path, string text)
@@ -329,6 +353,18 @@ namespace WinSW.Gui.Services
             var names = new Dictionary<string, string>(StringComparer.Ordinal);
             var known = names.GetAlternateLookup<ReadOnlySpan<char>>();
 
+            string Text(ref ReadOnlySpan<char> rest)
+            {
+                var found = Next(ref rest);
+                if (!known.TryGetValue(found, out string? text))
+                {
+                    text = found.ToString();
+                    names.Add(text, text);
+                }
+
+                return text;
+            }
+
             while (reader.ReadLine() is { } line)
             {
                 var rest = line.AsSpan();
@@ -346,18 +382,14 @@ namespace WinSW.Gui.Services
                         read(minute, null, default, seconds);
                     }
                 }
-                else if (kind is "S" or "P")
+                else if (kind is "S" or "P" or "SF" or "PF")
                 {
-                    var found = Next(ref rest);
-                    if (!known.TryGetValue(found, out string? name))
-                    {
-                        name = found.ToString();
-                        names.Add(name, name);
-                    }
+                    string name = Text(ref rest);
+                    var ran = kind.Length == 2 ? new RunningFile(Text(ref rest), Text(ref rest)) : null;
 
                     if (Figure(ref rest, out long sent) && Figure(ref rest, out long received) && Figure(ref rest, out long localSent) && Figure(ref rest, out long localReceived))
                     {
-                        read(minute, new TrafficKey(kind is "S", name), new TrafficCount(new TrafficBytes(sent, received), new TrafficBytes(localSent, localReceived)), 0);
+                        read(minute, new TrafficKey(kind[0] == 'S', name, File: ran), new TrafficCount(new TrafficBytes(sent, received), new TrafficBytes(localSent, localReceived)), 0);
                     }
                 }
             }

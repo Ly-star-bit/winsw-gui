@@ -9,6 +9,26 @@ namespace WinSW.Gui.Services
     public readonly record struct ServiceProcesses(string Name, bool IsRunning, ImmutableArray<int> ProcessIds);
 
     /// <summary>
+    /// The file a process runs and where it runs it: what tells a service's or a program's traffic
+    /// apart once the processes themselves are gone. Case does not matter in either.
+    /// </summary>
+    /// <param name="Path">The full path of the script or the executable; empty when it is not known.</param>
+    /// <param name="Directory">The working directory; empty when it is not known.</param>
+    public sealed record RunningFile(string Path, string Directory)
+    {
+        public static readonly RunningFile Unknown = new(string.Empty, string.Empty);
+
+        /// <summary>The last part of <see cref="Path"/>.</summary>
+        public string FileName => this.Path[(this.Path.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
+
+        public bool Equals(RunningFile? other) =>
+            other != null && string.Equals(this.Path, other.Path, StringComparison.OrdinalIgnoreCase) && string.Equals(this.Directory, other.Directory, StringComparison.OrdinalIgnoreCase);
+
+        public override int GetHashCode() =>
+            HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(this.Path), StringComparer.OrdinalIgnoreCase.GetHashCode(this.Directory));
+    }
+
+    /// <summary>
     /// Whose traffic it is: a service's, or that of a program no service on the list started, which
     /// goes by the name of its executable. The two are told apart, since a service may be called
     /// "python.exe" as well. Case does not matter in either.
@@ -19,19 +39,23 @@ namespace WinSW.Gui.Services
     /// One process by itself, whose executable <paramref name="Name"/> then is; null otherwise. The
     /// history keeps no processes apart.
     /// </param>
+    /// <param name="File">One file's part of the service's or the program's; null otherwise.</param>
     /// <param name="Use">Tells processes apart that had the same ID one after the other.</param>
-    public readonly record struct TrafficKey(bool IsService, string Name, int? ProcessId = null, int Use = 0)
+    public readonly record struct TrafficKey(bool IsService, string Name, int? ProcessId = null, RunningFile? File = null, int Use = 0)
     {
         public static TrafficKey Service(string name) => new(true, name);
 
         public static TrafficKey Program(string name) => new(false, name);
 
+        /// <summary>All of a service's or a program's, not one process's or one file's part of it.</summary>
+        public bool IsWhole => this.ProcessId is null && this.File is null;
+
         public bool Equals(TrafficKey other) =>
             this.IsService == other.IsService && this.ProcessId == other.ProcessId && this.Use == other.Use
-            && string.Equals(this.Name, other.Name, StringComparison.OrdinalIgnoreCase);
+            && string.Equals(this.Name, other.Name, StringComparison.OrdinalIgnoreCase) && Equals(this.File, other.File);
 
         public override int GetHashCode() =>
-            HashCode.Combine(this.IsService, this.ProcessId, StringComparer.OrdinalIgnoreCase.GetHashCode(this.Name), this.Use);
+            HashCode.Combine(this.IsService, this.ProcessId, StringComparer.OrdinalIgnoreCase.GetHashCode(this.Name), this.File, this.Use);
     }
 
     /// <summary>A process that has sent or received something since counting began.</summary>
@@ -42,7 +66,10 @@ namespace WinSW.Gui.Services
     public readonly record struct ProcessTraffic(int ProcessId, string Name, TrafficKey Key, TrafficCount Total, TrafficCount Latest, RunningProgram? Program = null, int Use = 0, bool HasEnded = false)
     {
         /// <summary>The process by itself.</summary>
-        public TrafficKey OwnKey => new(this.Key.IsService, this.Name, this.ProcessId, this.Use);
+        public TrafficKey OwnKey => new(this.Key.IsService, this.Name, this.ProcessId, null, this.Use);
+
+        /// <summary>The part of <see cref="Key"/> that is the file's it runs.</summary>
+        public TrafficKey FileKey => this.Key with { File = TrafficLedger.FileOf(this.Program) };
     }
 
     /// <summary>
@@ -90,6 +117,7 @@ namespace WinSW.Gui.Services
         /// <summary>How many processes have had an ID and ended.</summary>
         private readonly Dictionary<int, int> uses = new();
         private Dictionary<TrafficKey, TrafficCount> latest = new();
+        private Dictionary<TrafficKey, TrafficCount> latestFiles = new();
         private Dictionary<int, TrafficCount> held = new();
 
         /// <summary>What each service and program sent and received since the last <see cref="Clear"/>.</summary>
@@ -138,6 +166,26 @@ namespace WinSW.Gui.Services
             return this.ended.TryGetValue(key, out var gone) ? gone : null;
         }
 
+        /// <summary>What of a program the history keeps traffic apart by.</summary>
+        internal static RunningFile FileOf(RunningProgram? program) =>
+            program is null || (program.File.Length == 0 && program.Directory.Length == 0)
+                ? RunningFile.Unknown
+                : new RunningFile(program.File, program.Directory);
+
+        /// <summary>
+        /// <see cref="Latest"/>, and beside it the same bytes once more file by file, for the history.
+        /// </summary>
+        public IReadOnlyDictionary<TrafficKey, TrafficCount> LatestWithFiles()
+        {
+            var both = new Dictionary<TrafficKey, TrafficCount>(this.latest);
+            foreach (var (key, count) in this.latestFiles)
+            {
+                both.Add(key, count);
+            }
+
+            return both;
+        }
+
         /// <summary>The processes whose program <see cref="Post"/> will want to know, given who had traffic.</summary>
         public IReadOnlyCollection<int> Wanted(IEnumerable<int> counted) =>
             counted.Concat(this.held.Keys).Concat(this.processes.Keys).Distinct().ToList();
@@ -170,6 +218,7 @@ namespace WinSW.Gui.Services
             this.UpdateOwners(services, nameOf);
             this.UpdateProcesses(nameOf);
             this.latest = new Dictionary<TrafficKey, TrafficCount>();
+            this.latestFiles = new Dictionary<TrafficKey, TrafficCount>();
 
             var waited = this.held;
             this.held = new Dictionary<int, TrafficCount>();
@@ -201,6 +250,7 @@ namespace WinSW.Gui.Services
             this.lately.Clear();
             this.uses.Clear();
             this.latest = new Dictionary<TrafficKey, TrafficCount>();
+            this.latestFiles = new Dictionary<TrafficKey, TrafficCount>();
             this.held.Clear();
         }
 
@@ -291,15 +341,17 @@ namespace WinSW.Gui.Services
             if (name is null && this.lately.TryGetValue(processId, out var late) && this.ended.TryGetValue(late.Key, out var gone))
             {
                 this.ended[late.Key] = gone with { Total = gone.Total + count, Latest = gone.Latest + count };
-                this.Add(gone.Key, count);
+                this.Add(gone.Key, gone.Program, count);
                 return;
             }
 
             var key = this.KeyOf(processId, name);
+            RunningProgram? program = null;
+
             if (name != null)
             {
                 bool before = this.processes.TryGetValue(processId, out var known);
-                var program = programOf?.Invoke(processId) ?? RunningProgram.Unknown;
+                program = programOf?.Invoke(processId) ?? RunningProgram.Unknown;
                 if (before && program == RunningProgram.Unknown)
                 {
                     program = known.Program;
@@ -309,13 +361,16 @@ namespace WinSW.Gui.Services
                 this.processes[processId] = new ProcessTraffic(processId, name, key, known.Total + count, known.Latest + count, program, use);
             }
 
-            this.Add(key, count);
+            this.Add(key, program, count);
         }
 
-        private void Add(TrafficKey key, TrafficCount count)
+        private void Add(TrafficKey key, RunningProgram? program, TrafficCount count)
         {
             this.totals[key] = this.TotalOf(key) + count;
             this.latest[key] = this.LatestOf(key) + count;
+
+            var file = key with { File = FileOf(program) };
+            this.latestFiles[file] = this.latestFiles.GetValueOrDefault(file) + count;
         }
     }
 }

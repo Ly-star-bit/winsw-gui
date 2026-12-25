@@ -158,12 +158,14 @@ Across the pages:
   and other interpreters the script and not the interpreter, so with eight processes called
   `python.exe`, this is how to find the one Resource Monitor shows — and its working directory. A
   process that ends stays in the list, marked as ended, until *Reset* (the 200 with the most
-  traffic). Select a row to have its file, directory and command line written out over the chart,
-  to copy, or to open in Explorer. The directory is read from the process's own memory, which is
-  not done to Windows' own programs other than interpreters. Searching for a PID finds the row it
-  is in either way. Click a row to see it alone in the chart, a column heading to sort by it and
-  again to reverse the order. Windows keeps no such figures, so they are counted from the
-  kernel's own network events, which has consequences:
+  traffic). Over a time gone by the same box reads *List each file*: a row for each file run in
+  each working directory, however often it was started. Select a row to have its file, directory
+  and command line written out over the chart, to copy, or to open in Explorer. The directory is
+  read from the process's own memory, which is not done to Windows' own programs other than
+  interpreters. Searching for a PID finds the row it is in either way. Click a row to see it
+  alone in the chart, a column heading to sort by it and again to reverse the order. Windows
+  keeps no such figures, so they are counted from the kernel's own network events, which has
+  consequences:
     - Reading them takes administrator rights (or membership of *Performance Log Users*);
       without them the page offers to restart the console as administrator. The history can be
       looked at without them.
@@ -172,9 +174,11 @@ Across the pages:
       with every later run of the console, until *Stop counting*. A time it was not counting in
       is a gap in the chart, not a zero.
     - The history is kept under `%LOCALAPPDATA%\WinSW.Gui\traffic`: a week to the minute, then
-      a year to the hour. It holds names of services and executables and amounts, no addresses
-      and no command lines. *Reset* starts the live sums over and leaves the history alone; to
-      delete the history, stop counting and delete the folder.
+      a year to the hour. It holds names of services and executables, the paths of the files they
+      ran and of their working directories, and amounts; no addresses and no command lines. What
+      was recorded before the files were has its traffic under *file not known*. *Reset* starts the
+      live sums over and leaves the history alone; to delete the history, stop counting and delete
+      the folder.
     - The figures are the data itself, without TCP and IP headers and retransmissions, so a
       network card's own counters read somewhat higher.
     - Programs on the machine talking to each other (127.0.0.1, or the machine's own address)

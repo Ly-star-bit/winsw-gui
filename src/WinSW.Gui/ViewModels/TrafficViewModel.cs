@@ -200,6 +200,8 @@ namespace WinSW.Gui.ViewModels
                     this.Raise(nameof(this.IsLive));
                     this.Raise(nameof(this.IsCustom));
                     this.Raise(nameof(this.ShowsNotice));
+                    this.Raise(nameof(this.ByProcessText));
+                    this.Raise(nameof(this.ByProcessTip));
                 }
             }
         }
@@ -261,13 +263,13 @@ namespace WinSW.Gui.ViewModels
 
         public bool HasSelection => this.selected != null;
 
-        /// <summary>The file the selected process runs; empty when it is not known, or no single process is selected.</summary>
+        /// <summary>The file of the selected process or file row; empty when it is not known, or the row is of more than one.</summary>
         public string SelectedFile => this.SelectedRow?.File ?? string.Empty;
 
         /// <summary>The working directory beside <see cref="SelectedFile"/>.</summary>
         public string SelectedDirectory => this.SelectedRow?.Directory ?? string.Empty;
 
-        /// <summary>What is known of the selected process, written out over the chart; nothing for other rows.</summary>
+        /// <summary>What is known of the selected process or file, written out over the chart; nothing for other rows.</summary>
         public IReadOnlyList<TrafficFact> Facts => this.facts;
 
         public bool HasFacts => this.facts.Count > 0;
@@ -289,8 +291,8 @@ namespace WinSW.Gui.ViewModels
 
         /// <summary>
         /// A row for each process, as Resource Monitor has them, rather than for each service and
-        /// program: among eight processes of one name, which is the one with the traffic. In the
-        /// live figures only, since the history keeps no processes apart.
+        /// program: among eight processes of one name, which is the one with the traffic. The history
+        /// keeps no processes apart, so over a time gone by it is a row for each file they ran.
         /// </summary>
         public bool ByProcess
         {
@@ -305,6 +307,10 @@ namespace WinSW.Gui.ViewModels
                 }
             }
         }
+
+        public string ByProcessText => Localizer.Get(this.IsLive ? "M.Traffic.ByProcess" : "M.Traffic.ByFile");
+
+        public string ByProcessTip => Localizer.Get(this.IsLive ? "M.Traffic.ByProcessTip" : "M.Traffic.ByFileTip");
 
         /// <summary>This user may not trace.</summary>
         public bool NeedsAdministrator
@@ -396,7 +402,7 @@ namespace WinSW.Gui.ViewModels
             this.chart is null || this.chart.Points.Any(point => point.IsKnown) ? string.Empty :
             Localizer.Get(this.slice != null ? "M.Traffic.NoHistory" : this.IsCounting ? "M.Traffic.FirstReading" : "M.Traffic.NotCounting");
 
-        public string NameHeading => Localizer.Get(this.ListsProcesses ? "M.Traffic.ProcessHeading" : "M.Traffic.Service");
+        public string NameHeading => Localizer.Get(this.ListsProcesses ? "M.Traffic.ProcessHeading" : this.ListsFiles ? "M.Traffic.FileHeading" : "M.Traffic.Service");
 
         // A rate is the last reading's in the live figures and an average in the others.
         public string SendRateHeading => Localizer.Get(this.slice is null ? "M.Traffic.SendRate" : "M.Traffic.SendAverage");
@@ -468,11 +474,14 @@ namespace WinSW.Gui.ViewModels
 
         private bool OnScreen => this.pageShown && !this.inTray;
 
-        /// <summary>Everything the figures on screen know any traffic of: services and programs, not their processes.</summary>
-        private IEnumerable<TrafficKey> KnownKeys => this.slice?.Keys ?? this.ledger.Totals.Keys;
+        /// <summary>Everything the figures on screen know any traffic of: services and programs, not their processes or files.</summary>
+        private IEnumerable<TrafficKey> KnownKeys => this.slice?.Keys.Where(key => key.IsWhole) ?? this.ledger.Totals.Keys;
 
         /// <summary>The rows are of single processes.</summary>
         private bool ListsProcesses => this.byProcess && this.slice is null;
+
+        /// <summary>The rows are of the files that were run, in the history.</summary>
+        private bool ListsFiles => this.byProcess && this.slice != null;
 
         /// <summary>The time the rates on screen are over.</summary>
         private double MeasuredSeconds => this.slice?.Covered.TotalSeconds ?? this.elapsed.TotalSeconds;
@@ -718,7 +727,7 @@ namespace WinSW.Gui.ViewModels
             }
 
             // Which file each runs, asked while they are there to be asked, whether or not anybody
-            // is looking: one that ends keeps its row, with what was found out then.
+            // is looking: the history keeps the traffic apart by it.
             var wanted = this.ledger.Wanted(taken.Drain.Counts.Keys);
             try
             {
@@ -736,7 +745,7 @@ namespace WinSW.Gui.ViewModels
             }
 
             var (from, to) = this.CountIn(taken);
-            var counted = this.ledger.Latest;
+            var counted = this.ledger.LatestWithFiles();
             await Task.Run(() => this.history.Post(from, to, counted)).ConfigureAwait(true);
             this.NoteHistoryFailure();
             this.Follow(from, to, counted);
@@ -869,10 +878,15 @@ namespace WinSW.Gui.ViewModels
             }
 
             // The services on the list always, with nothing beside them if there was nothing; and
-            // whatever else had traffic, services since uninstalled among it. Of the processes, only
-            // those that had any.
-            var names = this.ListsProcesses ? new Dictionary<TrafficKey, string>() : new Dictionary<TrafficKey, string>(services);
-            foreach (var key in this.ListsProcesses ? this.ledger.Processes.Select(process => process.OwnKey) : this.KnownKeys)
+            // whatever else had traffic, services since uninstalled among it. Of the processes and
+            // the files, only those that had any.
+            bool single = this.ListsProcesses || this.ListsFiles;
+            var names = single ? new Dictionary<TrafficKey, string>() : new Dictionary<TrafficKey, string>(services);
+            var candidates =
+                this.ListsProcesses ? this.ledger.Processes.Select(process => process.OwnKey) :
+                this.ListsFiles ? this.slice!.Keys.Where(key => key.File != null) :
+                this.KnownKeys;
+            foreach (var key in candidates)
             {
                 if (this.IsListed(key) && this.TotalOf(key) != default)
                 {
@@ -882,8 +896,11 @@ namespace WinSW.Gui.ViewModels
 
             if (this.selected is { } chosen)
             {
-                // Not when the rows are of the other kind by now.
-                if (this.IsListed(chosen) && (this.ListsProcesses ? this.ledger.ProcessOf(chosen) != null : chosen.ProcessId is null))
+                // Not when the rows are of another kind by now.
+                bool stays = this.ListsProcesses ? this.ledger.ProcessOf(chosen) != null :
+                    this.ListsFiles ? chosen.File != null :
+                    chosen.IsWhole;
+                if (stays && this.IsListed(chosen))
                 {
                     names.TryAdd(chosen, NameOf(chosen));
                 }
@@ -894,7 +911,9 @@ namespace WinSW.Gui.ViewModels
                 }
             }
 
-            var processes = this.ledger.Processes.Where(process => !process.HasEnded).ToLookup(process => process.Key);
+            var running = this.ledger.Processes.Where(process => !process.HasEnded).ToList();
+            var processes = running.ToLookup(process => process.Key);
+            var files = running.ToLookup(process => process.FileKey);
 
             foreach (var (key, name) in names)
             {
@@ -904,22 +923,32 @@ namespace WinSW.Gui.ViewModels
                     this.rows.Add(key, row);
                 }
 
-                if (this.ledger.ProcessOf(key) is { } single)
+                if (this.ledger.ProcessOf(key) is { } process)
                 {
-                    this.Describe(row, name, single, single.Key.IsService ? services.GetValueOrDefault(single.Key, single.Key.Name) : Localizer.Get("M.Traffic.Program"));
+                    this.Describe(row, name, process, OwnerOf(process.Key));
+                }
+                else if (key.File is { } file)
+                {
+                    this.DescribeFile(row, name, file, OwnerOf(key with { File = null }), files[key].Select(one => one.ProcessId).OrderBy(id => id).ToList());
                 }
                 else
                 {
-                    var own = processes[key].OrderBy(process => process.ProcessId).ToList();
+                    var own = processes[key].OrderBy(one => one.ProcessId).ToList();
                     row.DisplayName = name;
                     row.IsRunning = key.IsService ? this.running.Contains(key.Name) : own.Count > 0 && this.IsCounting;
                     row.Detail = key.IsService ? key.Name : ProgramDetail(own);
-                    row.ProcessIds = own.ConvertAll(process => process.ProcessId);
+                    row.ProcessIds = own.ConvertAll(one => one.ProcessId);
                     row.Processes = this.ProcessesText(row, own);
                 }
 
                 row.Update(this.TotalOf(key), this.MeasuredOf(key), this.MeasuredSeconds);
             }
+
+            // Whose a process or a file is: the service, or that it is a program's and which.
+            string OwnerOf(TrafficKey whole) =>
+                whole.IsService ? services.GetValueOrDefault(whole, whole.Name) :
+                whole.Name.Length > 0 ? Localizer.Get("M.Traffic.Program") + " " + whole.Name :
+                Localizer.Get("M.Traffic.Program");
 
             foreach (var gone in this.rows.Keys.Where(key => !names.ContainsKey(key)).ToList())
             {
@@ -929,10 +958,20 @@ namespace WinSW.Gui.ViewModels
             this.Arrange();
             this.RaiseTexts();
 
-            static string NameOf(TrafficKey key) =>
-                key.ProcessId is { } processId ? $"{key.Name} ({processId})" :
-                key.Name.Length > 0 ? key.Name :
-                Localizer.Get("M.Traffic.Unnamed");
+            string NameOf(TrafficKey key)
+            {
+                if (key.ProcessId is { } processId)
+                {
+                    return $"{key.Name} ({processId})";
+                }
+
+                if (key.File is { } file)
+                {
+                    return file.Path.Length > 0 ? file.FileName : Localizer.Format("M.Traffic.UnknownFile", key.Name.Length > 0 ? key.Name : Localizer.Get("M.Traffic.Unnamed"));
+                }
+
+                return key.Name.Length > 0 ? key.Name : Localizer.Get("M.Traffic.Unnamed");
+            }
         }
 
         private bool IsListed(TrafficKey key) => key.IsService || this.showPrograms;
@@ -957,15 +996,30 @@ namespace WinSW.Gui.ViewModels
             row.Processes = Join(Environment.NewLine, row.DisplayName, ended, owner, program.File, program.CommandLine, row.DirectoryText);
         }
 
+        /// <summary>The texts of a file's row in the history: its path, whose it is and where it was run.</summary>
+        /// <param name="running">The processes running it now.</param>
+        private void DescribeFile(TrafficItem row, string name, RunningFile file, string owner, List<int> running)
+        {
+            row.DisplayName = name;
+            row.Owner = owner;
+            row.File = file.Path;
+            row.Directory = file.Directory;
+            row.IsRunning = this.IsCounting && running.Count > 0;
+            row.Detail = Join(" · ", owner, file.Path);
+            row.ProcessIds = running;
+            row.Processes = Join(Environment.NewLine, name, owner, file.Path, row.DirectoryText);
+        }
+
         private static string Join(string between, params string[] parts) => string.Join(between, parts.Where(part => part.Length > 0));
 
-        /// <summary>Writes out the selected process. Left alone while it says the same, so that text selected in it stays selected.</summary>
+        /// <summary>Writes out the selected process or file. Left alone while it says the same, so that text selected in it stays selected.</summary>
         private void UpdateFacts()
         {
             var found = new List<TrafficFact>();
-            if (this.SelectedRow is { Key.ProcessId: not null } row)
+            if (this.SelectedRow is { Key.IsWhole: false } row)
             {
-                Add(Localizer.Get("M.Traffic.Id"), string.Join(", ", row.ProcessIds));
+                // A file's row is of the history, and the processes are those running it now.
+                Add(Localizer.Get(row.Key.File is null ? "M.Traffic.Id" : "M.Traffic.RunningIds"), string.Join(", ", row.ProcessIds));
                 Add(Localizer.Get("M.Traffic.Owner"), row.Owner);
                 Add(Localizer.Get("M.Traffic.File"), row.File);
                 Add(Localizer.Get("M.Traffic.WorkingDirectory"), row.Directory);
@@ -1025,10 +1079,10 @@ namespace WinSW.Gui.ViewModels
         /// <summary>The chart, and the figures over it, of the row selected or of every row in the list.</summary>
         private void ShowChart()
         {
-            // All of the processes is all of the services and programs, which have traffic as well
-            // that no process could be named for.
+            // All of the processes or files is all of the services and programs, which have traffic as
+            // well that no process could be named for.
             var keys = (this.SelectedRow is { } row ? new[] { row.Key } :
-                this.ListsProcesses && this.filterNeedle.Length == 0 ? this.KnownKeys.Where(this.IsListed) :
+                (this.ListsProcesses || this.ListsFiles) && this.filterNeedle.Length == 0 ? this.KnownKeys.Where(this.IsListed) :
                 this.Rows.Select(item => item.Key)).ToHashSet();
             var source = this.slice ?? this.recent.Slice(this.readTo ?? DateTime.UtcNow);
 
@@ -1137,6 +1191,8 @@ namespace WinSW.Gui.ViewModels
         private void RaiseTexts()
         {
             this.UpdateFacts();
+            this.Raise(nameof(this.ByProcessText));
+            this.Raise(nameof(this.ByProcessTip));
             this.Raise(nameof(this.ChartTitle));
             this.Raise(nameof(this.ChartSentText));
             this.Raise(nameof(this.ChartReceivedText));

@@ -241,6 +241,72 @@ namespace WinSW.Gui.Tests
             }
         }
 
+        [Fact]
+        public void TheFilesComeBackBesideTheSums()
+        {
+            var main = Python with { File = new RunningFile(@"D:\拉森 回填\main.py", @"D:\拉森 回填") };
+            var other = Python with { File = RunningFile.Unknown };
+            this.history.Post(Start, Start.AddSeconds(2), Reading((Python, 110), (main, 100), (other, 10)));
+            this.history.Close();
+
+            var slice = new TrafficHistory(this.folder).Read(Minutes(Start, 1));
+
+            Assert.Equal(110, slice.TotalOf(Python).Network.Sent);
+            Assert.Equal(100, slice.TotalOf(main).Network.Sent);
+            Assert.Equal(10, slice.TotalOf(other).Network.Sent);
+            Assert.Equal(new[] { @"D:\拉森 回填\main.py" }, slice.Keys.Where(key => key.File?.Path.Length > 0).Select(key => key.File!.Path));
+        }
+
+        /// <summary>Dividing each file's figure by time rounds down, and the whole must not be left over for it.</summary>
+        [Fact]
+        public void AReadingAcrossAMinuteLeavesNothingOverBesideTheFiles()
+        {
+            var first = Python with { File = new RunningFile(@"D:\a.py", @"D:\") };
+            var second = Python with { File = new RunningFile(@"D:\b.py", @"D:\") };
+            this.history.Post(Start.AddSeconds(58), Start.AddSeconds(63), Reading((Python, 102), (first, 51), (second, 51)));
+
+            var slice = this.history.Read(Minutes(Start, 2));
+
+            Assert.Equal(102, slice.TotalOf(Python).Network.Sent);
+            Assert.Equal(51, slice.TotalOf(first).Network.Sent);
+            Assert.DoesNotContain(slice.Keys, key => key.File == RunningFile.Unknown);
+        }
+
+        /// <summary>What was recorded before files were has no file, and the files still add up.</summary>
+        [Fact]
+        public void WhatHasNoFileIsPutDownAsUnknown()
+        {
+            var main = Python with { File = new RunningFile(@"D:\a.py", @"D:\") };
+            this.history.Post(Start, Start.AddSeconds(2), Reading((Python, 7), (Web, 3)));
+            this.history.Post(Start.AddMinutes(1), Start.AddMinutes(1).AddSeconds(2), Reading((Python, 100), (main, 100)));
+
+            var slice = this.history.Read(Minutes(Start, 2));
+
+            Assert.Equal(new long[] { 7, 0 }, Sent(slice, Python with { File = RunningFile.Unknown }));
+            Assert.Equal(new long[] { 0, 100 }, Sent(slice, main));
+            Assert.Equal(3, slice.TotalOf(Web with { File = RunningFile.Unknown }).Network.Sent);
+            Assert.Equal(107, slice.TotalOf(Python).Network.Sent);
+        }
+
+        [Fact]
+        public void TheFilesAreStillThereByTheHour()
+        {
+            var main = Python with { File = new RunningFile(@"D:\a.py", @"D:\") };
+            for (int minute = 0; minute < 3; minute++)
+            {
+                var at = Start.AddMinutes(minute);
+                this.history.Post(at, at.AddSeconds(2), Reading((Python, 10), (main, 10)));
+            }
+
+            var later = Start.AddDays(9);
+            this.history.Post(later, later.AddSeconds(2), Reading((Web, 1)));
+
+            var slice = this.history.Read(new TrafficWindow(Start, Start.AddHours(1), TimeSpan.FromHours(1)));
+
+            Assert.Equal(30, slice.TotalOf(main).Network.Sent);
+            Assert.Equal(30, slice.TotalOf(Python).Network.Sent);
+        }
+
         private static TrafficWindow Minutes(DateTime from, int count) => new(from, from.AddMinutes(count), TimeSpan.FromMinutes(1));
 
         private static Dictionary<TrafficKey, TrafficCount> Reading(params (TrafficKey Key, long Sent)[] counts) =>

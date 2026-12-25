@@ -197,6 +197,30 @@ namespace WinSW.Gui.Tests
             Assert.Contains(1000 + TrafficLedger.MostEnded + 5, kept);
         }
 
+        /// <summary>What the history is given: the sums, and file by file the same bytes again.</summary>
+        [Fact]
+        public void TheFilesAddUpToTheSums()
+        {
+            var programs = new Dictionary<int, RunningProgram>
+            {
+                [20] = new(@"D:\a\main.py", "--x", "python main.py --x", @"D:\a"),
+                [21] = new(@"d:\A\MAIN.PY", "--y", "python main.py --y", @"d:\a"),
+            };
+            this.ledger.Post(
+                new Dictionary<int, TrafficCount> { [20] = Sent(1), [21] = Sent(10), [22] = Sent(100), [99] = Sent(1000) },
+                Array.Empty<ServiceProcesses>(),
+                processId => processId < 99 ? "python.exe" : null,
+                processId => programs.GetValueOrDefault(processId, RunningProgram.Unknown));
+
+            var python = TrafficKey.Program("python.exe");
+            var both = this.ledger.LatestWithFiles();
+
+            Assert.Equal(111, both[python].Network.Sent);
+            Assert.Equal(11, both[python with { File = new RunningFile(@"D:\a\main.py", @"D:\a") }].Network.Sent);
+            Assert.Equal(100, both[python with { File = RunningFile.Unknown }].Network.Sent);
+            Assert.All(this.ledger.Latest.Keys, key => Assert.True(key.IsWhole));
+        }
+
         /// <summary>The history is given the sums alone: with the processes among them everything would be there twice.</summary>
         [Fact]
         public void TheProcessesAreNotAmongTheSums()
