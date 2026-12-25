@@ -149,18 +149,20 @@ Across the pages:
   zero, so a leak shows as a climb and a wobble stays a wobble — plus what the service
   depends on and what depends on it.
 - **Traffic per service**: the Traffic page adds up what a service's wrapper and every process
-  under it send and receive, TCP and UDP, IPv4 and IPv6. The chips along the top choose the
-  time: *Live* is the last five minutes, with the rates now and the sums since counting began;
-  the others show the average rate, the peak and the amount over that time. *Show other
-  programs* lists what no service started as well, by the name of the executable, with the
-  process IDs under it. *List each process*, in the live figures, has a row for every process
-  instead, with its PID, the service it belongs to and the full path of the file it runs, which
-  for Python, Node, Java and other interpreters is the script and not the interpreter: with
-  eight processes called `python.exe`, that is how to find the one Resource Monitor shows.
-  Select one to copy the path or show the file in Explorer. Searching for a PID finds the row
-  it is in either way. Click a row to see it alone in the chart, a column heading to sort by it
-  and again to reverse the order. Windows keeps no such figures, so they are counted from the
-  kernel's own network events, which has consequences:
+  under it send and receive, TCP and UDP, IPv4 and IPv6. The chips along the top choose the time:
+  *Live* is the last five minutes, with the rates now and the sums since counting began; the
+  others show the average rate, the peak and the amount over that time. *Show other programs*
+  lists what no service started as well, by the name of the executable, with the process IDs
+  under it. *List each process*, in the live figures, has a row for every process instead, with
+  its PID, the service it belongs to, the full path of the file it runs — for Python, Node, Java
+  and other interpreters the script and not the interpreter, so with eight processes called
+  `python.exe`, this is how to find the one Resource Monitor shows — and its working directory.
+  Select a row to have its file, directory and command line written out over the chart, to copy,
+  or to open in Explorer. The directory is read from the process's own memory, which is not done
+  to Windows' own programs other than interpreters. Searching for a PID finds the row it is in
+  either way. Click a row to see it alone in the chart, a column heading to sort by it and again
+  to reverse the order. Windows keeps no such figures, so they are counted from the kernel's own
+  network events, which has consequences:
     - Reading them takes administrator rights (or membership of *Performance Log Users*);
       without them the page offers to restart the console as administrator. The history can be
       looked at without them.

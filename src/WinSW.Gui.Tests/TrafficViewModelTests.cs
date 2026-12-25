@@ -36,7 +36,8 @@ namespace WinSW.Gui.Tests
             processId => processId == Second ? "python -m http.server" : $@"C:\Python39\python.exe D:\apps\{processId}\main.py --all",
             processId => @"C:\bin\" + Machine[processId],
             _ => @"D:\web",
-            (_, path) => path.EndsWith("main.py", StringComparison.Ordinal) ? path : null));
+            (_, path) => path.EndsWith("main.py", StringComparison.Ordinal) ? path : null,
+            @"C:\Windows"));
 
         private readonly TrafficViewModel page;
         private DateTime at = new(2026, 12, 24, 5, 40, 0, DateTimeKind.Utc);
@@ -85,14 +86,24 @@ namespace WinSW.Gui.Tests
             Assert.Contains(@"C:\Python39\python.exe D:\apps\6124\main.py --all", row.Processes);
 
             Assert.EndsWith(@" · D:\apps\15772\main.py --all", this.Row("python.exe (15772) · main.py").Detail);
-            Assert.Contains(" · -m http.server · ", this.Row("python.exe (18780)").Detail);
+            Assert.EndsWith(" · -m http.server", this.Row("python.exe (18780)").Detail);
+            Assert.Equal(@"D:\web", this.Row("python.exe (18780)").Directory);
             Assert.EndsWith(@" · C:\bin\mongod.exe D:\apps\1376\main.py --all", this.Row("mongod.exe (1376)").Detail);
 
             this.page.SelectedRow = row;
             Assert.Equal(@"D:\apps\6124\main.py", this.page.SelectedFile);
+            Assert.Equal(@"D:\web", this.page.SelectedDirectory);
+            Assert.Equal(
+                new[] { "6124", "EXPORTS", @"D:\apps\6124\main.py", @"D:\web", @"C:\Python39\python.exe D:\apps\6124\main.py --all" },
+                this.page.Facts.Select(fact => fact.Value));
+
+            var shown = this.page.Facts;
+            this.Read(Machine, (Exports, 9, 9));
+            Assert.Same(shown, this.page.Facts);
 
             this.page.ByProcess = false;
             Assert.Equal(string.Empty, this.page.SelectedFile);
+            Assert.False(this.page.HasFacts);
         }
 
         [Fact]

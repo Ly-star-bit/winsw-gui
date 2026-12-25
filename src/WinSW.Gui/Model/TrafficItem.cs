@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using WinSW.Gui.Localization;
 using WinSW.Gui.Mvvm;
 using WinSW.Gui.Services;
 
 namespace WinSW.Gui.Model
 {
+    /// <summary>One thing known of the selected process, and what it is called.</summary>
+    public sealed record TrafficFact(string Label, string Value);
+
     /// <summary>
     /// One row of the Traffic page: a service, a program no service on the list started, or a single
     /// process of either.
@@ -14,6 +18,8 @@ namespace WinSW.Gui.Model
         private string displayName;
         private string detail = string.Empty;
         private string processes = string.Empty;
+        private string directory = string.Empty;
+        private string directoryText = string.Empty;
         private bool isRunning;
         private double sendRate;
         private double receiveRate;
@@ -48,6 +54,28 @@ namespace WinSW.Gui.Model
 
         /// <summary>The full path of the file a single process runs; empty when it is not known, or the row is of more than one.</summary>
         public string File { get; set; } = string.Empty;
+
+        /// <summary>The working directory beside <see cref="File"/>.</summary>
+        public string Directory
+        {
+            get => this.directory;
+            set
+            {
+                this.directory = value;
+
+                // Worked out at every setting, for the language may have changed since the last.
+                this.Set(ref this.directoryText, value.Length > 0 ? Localizer.Format("M.Traffic.Directory", value) : string.Empty, nameof(this.DirectoryText));
+            }
+        }
+
+        /// <summary>The row's third line; empty without a directory.</summary>
+        public string DirectoryText => this.directoryText;
+
+        /// <summary>The service or the program a single process is part of.</summary>
+        public string Owner { get; set; } = string.Empty;
+
+        /// <summary>How a single process was started, with the secrets masked.</summary>
+        public string CommandLine { get; set; } = string.Empty;
 
         /// <summary>The row's tooltip: each of its processes with its rates now, or a single one's command line.</summary>
         public string Processes

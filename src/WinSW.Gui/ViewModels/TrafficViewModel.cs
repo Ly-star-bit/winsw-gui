@@ -115,6 +115,7 @@ namespace WinSW.Gui.ViewModels
         private string historyProblemDetail = string.Empty;
         private TrafficColumn sortColumn = TrafficColumn.Total;
         private bool sortDescending = true;
+        private IReadOnlyList<TrafficFact> facts = Array.Empty<TrafficFact>();
         private TrafficBytes chartTotal;
         private double chartSendRate;
         private double chartReceiveRate;
@@ -144,8 +145,11 @@ namespace WinSW.Gui.ViewModels
             this.CustomCommand = new RelayCommand(this.ShowCustom);
             this.ShowAllCommand = new RelayCommand(() => this.SelectedRow = null);
             this.RevealCommand = new RelayCommand(() => SystemShell.Reveal(this.SelectedFile));
+            this.OpenDirectoryCommand = new RelayCommand(() => SystemShell.OpenFolder(this.SelectedDirectory));
+            this.CopyCommand = new RelayCommand(() => SystemShell.TryCopy(string.Join(Environment.NewLine, this.facts.Select(fact => fact.Label + ": " + fact.Value))));
 
-            Localizer.Changed += this.RaiseTexts;
+            // The rows' own texts too, not only the page's.
+            Localizer.Changed += this.ShowFigures;
         }
 
         /// <summary>The Services page's list, which this page's rows follow.</summary>
@@ -177,6 +181,12 @@ namespace WinSW.Gui.ViewModels
 
         /// <summary>Shows <see cref="SelectedFile"/> in its folder.</summary>
         public RelayCommand RevealCommand { get; }
+
+        /// <summary>Opens <see cref="SelectedDirectory"/>.</summary>
+        public RelayCommand OpenDirectoryCommand { get; }
+
+        /// <summary>Copies <see cref="Facts"/>.</summary>
+        public RelayCommand CopyCommand { get; }
 
         public bool IsCounting => this.trace != null;
 
@@ -251,8 +261,16 @@ namespace WinSW.Gui.ViewModels
 
         public bool HasSelection => this.selected != null;
 
-        /// <summary>The file the selected process runs, written out over the chart; empty when it is not known, or no single process is selected.</summary>
+        /// <summary>The file the selected process runs; empty when it is not known, or no single process is selected.</summary>
         public string SelectedFile => this.SelectedRow?.File ?? string.Empty;
+
+        /// <summary>The working directory beside <see cref="SelectedFile"/>.</summary>
+        public string SelectedDirectory => this.SelectedRow?.Directory ?? string.Empty;
+
+        /// <summary>What is known of the selected process, written out over the chart; nothing for other rows.</summary>
+        public IReadOnlyList<TrafficFact> Facts => this.facts;
+
+        public bool HasFacts => this.facts.Count > 0;
 
         /// <summary>List the programs that are no service's as well, and count them in.</summary>
         public bool ShowPrograms
@@ -909,22 +927,53 @@ namespace WinSW.Gui.ViewModels
         private bool IsListed(TrafficKey key) => key.IsService || this.showPrograms;
 
         /// <summary>
-        /// The texts of a single process: whose it is, and which file it runs. The script's name is
-        /// in the first line as well, the end of a long path being the part that is cut off.
+        /// The texts of a single process: whose it is, which file it runs and where. The script's name
+        /// is in the first line as well, the end of a long path being the part that is cut off.
         /// </summary>
         private void Describe(TrafficItem row, string name, ProcessTraffic process, string owner)
         {
             var program = this.programs.Of(process.ProcessId);
-            string directory = program.Directory.Length > 0 ? Localizer.Format("M.Traffic.Directory", program.Directory) : string.Empty;
 
             row.DisplayName = IsScript(program, process) ? name + " · " + program.FileName : name;
+            row.Owner = owner;
             row.File = program.File;
+            row.Directory = program.Directory;
+            row.CommandLine = program.CommandLine;
             row.IsRunning = this.IsCounting;
-            row.Detail = Join(" · ", owner, (program.File + " " + program.Arguments).Trim(), program.File.Length == 0 ? directory : string.Empty);
+            row.Detail = Join(" · ", owner, (program.File + " " + program.Arguments).Trim());
             row.ProcessIds = new[] { process.ProcessId };
-            row.Processes = Join(Environment.NewLine, row.DisplayName, owner, program.File, program.CommandLine, directory);
+            row.Processes = Join(Environment.NewLine, row.DisplayName, owner, program.File, program.CommandLine, row.DirectoryText);
+        }
 
-            static string Join(string between, params string[] parts) => string.Join(between, parts.Where(part => part.Length > 0));
+        private static string Join(string between, params string[] parts) => string.Join(between, parts.Where(part => part.Length > 0));
+
+        /// <summary>Writes out the selected process. Left alone while it says the same, so that text selected in it stays selected.</summary>
+        private void UpdateFacts()
+        {
+            var found = new List<TrafficFact>();
+            if (this.SelectedRow is { Key.ProcessId: not null } row)
+            {
+                Add(Localizer.Get("M.Traffic.Id"), string.Join(", ", row.ProcessIds));
+                Add(Localizer.Get("M.Traffic.Owner"), row.Owner);
+                Add(Localizer.Get("M.Traffic.File"), row.File);
+                Add(Localizer.Get("M.Traffic.WorkingDirectory"), row.Directory);
+                Add(Localizer.Get("M.Traffic.CommandLine"), row.CommandLine);
+            }
+
+            if (!found.SequenceEqual(this.facts))
+            {
+                this.facts = found;
+                this.Raise(nameof(this.Facts));
+                this.Raise(nameof(this.HasFacts));
+            }
+
+            void Add(string label, string value)
+            {
+                if (value.Length > 0)
+                {
+                    found.Add(new TrafficFact(label, value));
+                }
+            }
         }
 
         /// <summary>The file is one the process was given to run, and not its executable.</summary>
@@ -981,6 +1030,8 @@ namespace WinSW.Gui.ViewModels
 
             this.Raise(nameof(this.ChartTitle));
             this.Raise(nameof(this.SelectedFile));
+            this.Raise(nameof(this.SelectedDirectory));
+            this.UpdateFacts();
             this.Raise(nameof(this.ChartSendRateText));
             this.Raise(nameof(this.ChartReceiveRateText));
             this.Raise(nameof(this.ChartSentText));
@@ -1073,6 +1124,7 @@ namespace WinSW.Gui.ViewModels
 
         private void RaiseTexts()
         {
+            this.UpdateFacts();
             this.Raise(nameof(this.ChartTitle));
             this.Raise(nameof(this.ChartSentText));
             this.Raise(nameof(this.ChartReceivedText));

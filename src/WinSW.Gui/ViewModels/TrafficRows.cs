@@ -29,7 +29,7 @@ namespace WinSW.Gui.ViewModels
     internal static class TrafficRows
     {
         /// <summary>
-        /// The rows with <paramref name="needle"/> in either of their lines, or that have the process
+        /// The rows with <paramref name="needle"/> in one of their lines, or that have the process
         /// whose ID it is, in order. Rows with the same figure — every idle service, by rate — stay in
         /// order of name whichever way the column is sorted, so that they do not change places from
         /// one reading to the next.
@@ -42,6 +42,7 @@ namespace WinSW.Gui.ViewModels
                 : rows.Where(row => row.DisplayName.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
                     || row.Key.Name.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
                     || row.Detail.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
+                    || row.Directory.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
                     || (processId is { } wanted && row.ProcessIds.Contains(wanted)));
 
             if (column == TrafficColumn.Name)

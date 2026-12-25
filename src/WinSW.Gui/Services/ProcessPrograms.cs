@@ -13,7 +13,7 @@ namespace WinSW.Gui.Services
     /// </param>
     /// <param name="Arguments">What came after it; without a file, everything the interpreter was given.</param>
     /// <param name="CommandLine">All of it, as it was started.</param>
-    /// <param name="Directory">Where an interpreter runs, which is what its script's name is relative to; empty for others.</param>
+    /// <param name="Directory">Its working directory; empty when it is not known, or was not asked for.</param>
     public sealed record RunningProgram(string File, string Arguments, string CommandLine, string Directory)
     {
         public static readonly RunningProgram Unknown = new(string.Empty, string.Empty, string.Empty, string.Empty);
@@ -53,7 +53,7 @@ namespace WinSW.Gui.Services
         private volatile Dictionary<int, (DateTime? StartedAt, RunningProgram Program)> known = new();
 
         public ProcessPrograms()
-            : this(new Source(NativeMethods.CommandLineOf, NativeMethods.ImagePathOf, NativeMethods.DirectoryOf, FindFile))
+            : this(new Source(NativeMethods.CommandLineOf, NativeMethods.ImagePathOf, NativeMethods.DirectoryOf, FindFile, Environment.GetFolderPath(Environment.SpecialFolder.Windows)))
         {
         }
 
@@ -154,11 +154,15 @@ namespace WinSW.Gui.Services
             string line = this.source.CommandLineOf(process.ProcessId)?.Trim() ?? string.Empty;
             string arguments = ArgumentsOf(line, process.Name);
 
-            // Only an interpreter is asked for its directory. That is read out of the process's own
-            // memory, and doing so to lsass.exe is what a password thief looks like.
-            if (InterpreterOf(process.Name) is not { } interpreter || arguments.Length == 0)
+            string? interpreter = InterpreterOf(process.Name);
+            if (interpreter is null || arguments.Length == 0)
             {
-                return new RunningProgram(this.source.ImagePathOf(process.ProcessId) ?? string.Empty, arguments, line, string.Empty);
+                string image = this.source.ImagePathOf(process.ProcessId) ?? string.Empty;
+
+                // The directory is read out of the process's own memory, and doing so to lsass.exe is
+                // what a password thief looks like: nothing of Windows' own is asked but an interpreter.
+                string where = interpreter != null || this.IsNotOfWindows(image) ? this.source.DirectoryOf(process.ProcessId) ?? string.Empty : string.Empty;
+                return new RunningProgram(image, arguments, line, where);
             }
 
             string directory = this.source.DirectoryOf(process.ProcessId) ?? string.Empty;
@@ -176,10 +180,17 @@ namespace WinSW.Gui.Services
                 && this.Find(parent, processOf, parentsLeft - 1) is { File.Length: > 0 } theirs
                 && !theirs.FileName.Equals(parent.Name, StringComparison.OrdinalIgnoreCase))
             {
-                return theirs with { CommandLine = line };
+                return theirs with { CommandLine = line, Directory = directory.Length > 0 ? directory : theirs.Directory };
             }
 
             return new RunningProgram(string.Empty, arguments, line, directory);
+        }
+
+        /// <summary>An executable known to be somewhere else than in the Windows directory.</summary>
+        private bool IsNotOfWindows(string image)
+        {
+            string windows = this.source.WindowsDirectory.TrimEnd('\\');
+            return windows.Length > 0 && image.Length > 0 && !image.StartsWith(windows + '\\', StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>The first of an interpreter's arguments that is a file, and what comes after it.</summary>
@@ -250,6 +261,7 @@ namespace WinSW.Gui.Services
         /// <param name="ImagePathOf">Its executable.</param>
         /// <param name="DirectoryOf">Its working directory.</param>
         /// <param name="FindFile">The full path of a file, given a directory and a path that may be relative to it; null when there is none.</param>
-        internal sealed record Source(Func<int, string?> CommandLineOf, Func<int, string?> ImagePathOf, Func<int, string?> DirectoryOf, Func<string, string, string?> FindFile);
+        /// <param name="WindowsDirectory">"C:\Windows".</param>
+        internal sealed record Source(Func<int, string?> CommandLineOf, Func<int, string?> ImagePathOf, Func<int, string?> DirectoryOf, Func<string, string, string?> FindFile, string WindowsDirectory);
     }
 }

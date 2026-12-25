@@ -146,6 +146,7 @@
                         <StackPanel>
                             <TextBlock Foreground="{DynamicResource TextPrimaryBrush}" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Style="{StaticResource Mono}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource Mono}" Text="{Binding DirectoryText}" TextTrimming="CharacterEllipsis" Visibility="{Binding DirectoryText, Converter={StaticResource StringToVisibility}}" />
                         </StackPanel>
                     </DockPanel>
 
@@ -325,25 +326,42 @@
                             <StackPanel VerticalAlignment="Top">
                                 <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Text="{Binding ChartTitle}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Margin="0,2,0,0" Style="{StaticResource FieldHint}" Text="{DynamicResource M.Traffic.SelectHint}" TextWrapping="Wrap" Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVisibility}}" />
-                                <!-- A text box, so that the path can be copied. -->
-                                <TextBox
-                                    Margin="0,2,0,0"
-                                    Padding="0"
-                                    AutomationProperties.Name="{DynamicResource M.Traffic.File}"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    FontFamily="{DynamicResource MonoFont}"
-                                    FontSize="12"
-                                    IsReadOnly="True"
-                                    Text="{Binding SelectedFile, Mode=OneWay}"
-                                    TextWrapping="Wrap"
-                                    Visibility="{Binding SelectedFile, Converter={StaticResource StringToVisibility}}" />
                                 <WrapPanel>
                                     <Button Margin="0,6,8,0" Padding="10,4" Command="{Binding ShowAllCommand}" Content="{DynamicResource M.Traffic.ShowAll}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}" />
-                                    <Button Margin="0,6,0,0" Padding="10,4" Command="{Binding RevealCommand}" Content="{DynamicResource S.Reveal}" Visibility="{Binding SelectedFile, Converter={StaticResource StringToVisibility}}" />
+                                    <Button Margin="0,6,8,0" Padding="10,4" Command="{Binding RevealCommand}" Content="{DynamicResource S.Reveal}" Visibility="{Binding SelectedFile, Converter={StaticResource StringToVisibility}}" />
+                                    <Button Margin="0,6,8,0" Padding="10,4" Command="{Binding OpenDirectoryCommand}" Content="{DynamicResource M.Traffic.OpenDirectory}" Visibility="{Binding SelectedDirectory, Converter={StaticResource StringToVisibility}}" />
+                                    <Button Margin="0,6,0,0" Padding="10,4" Command="{Binding CopyCommand}" Content="{DynamicResource M.Traffic.CopyFacts}" Visibility="{Binding HasFacts, Converter={StaticResource BoolToVisibility}}" />
                                 </WrapPanel>
                             </StackPanel>
                         </DockPanel>
+
+                        <!-- The selected process or file, across the whole width, for paths are long. Text boxes, so that each can be copied. -->
+                        <ItemsControl Margin="0,10,0,0" Grid.IsSharedSizeScope="True" IsTabStop="False" ItemsSource="{Binding Facts}" Visibility="{Binding HasFacts, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type model:TrafficFact}">
+                                    <Grid Margin="0,0,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="FactLabel" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Margin="0,0,12,0" Style="{StaticResource FieldHint}" Text="{Binding Label}" />
+                                        <TextBox
+                                            Grid.Column="1"
+                                            MinHeight="0"
+                                            Padding="0"
+                                            AutomationProperties.Name="{Binding Label}"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            FontFamily="{DynamicResource MonoFont}"
+                                            FontSize="12"
+                                            IsReadOnly="True"
+                                            Text="{Binding Value, Mode=OneWay}"
+                                            TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
                         <Grid Height="190" Margin="0,10,0,0">
                             <controls:TrafficChart
                                 AutomationProperties.HelpText="{DynamicResource M.Traffic.ChartHelp}"

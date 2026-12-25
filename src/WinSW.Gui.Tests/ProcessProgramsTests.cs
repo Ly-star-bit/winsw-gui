@@ -18,6 +18,7 @@ namespace WinSW.Gui.Tests
         private readonly HashSet<string> files = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<int> asked = new();
         private readonly List<int> askedForDirectory = new();
+        private readonly Dictionary<int, string?> images = new();
         private readonly ProcessPrograms programs;
 
         public ProcessProgramsTests()
@@ -28,13 +29,14 @@ namespace WinSW.Gui.Tests
                     this.asked.Add(processId);
                     return this.started[processId].Line;
                 },
-                processId => @"C:\bin\" + this.machine[processId].Name,
+                processId => this.images.TryGetValue(processId, out var image) ? image : @"C:\bin\" + this.machine[processId].Name,
                 processId =>
                 {
                     this.askedForDirectory.Add(processId);
                     return this.started[processId].Directory;
                 },
-                this.Find));
+                this.Find,
+                @"C:\Windows"));
         }
 
         /// <summary>
@@ -108,19 +110,42 @@ namespace WinSW.Gui.Tests
             Assert.Equal(new RunningProgram(string.Empty, arguments, line, @"D:\apps"), this.Of(10));
         }
 
-        /// <summary>The program itself is the file then, whatever files it was given; and its memory is left alone.</summary>
+        /// <summary>The program itself is the file then, whatever files it was given.</summary>
         [Fact]
         public void AProgramOfItsOwnIsTheFile()
         {
             this.files.Add(@"D:\apps\conf.yaml");
-            this.Run(10, "mongod.exe", @"C:\bin\mongod.exe --config D:\apps\conf.yaml", @"D:\apps");
+            this.Run(10, "mongod.exe", @"C:\bin\mongod.exe --config D:\apps\conf.yaml", @"D:\data");
             this.Run(11, "python.exe", "python", @"D:\apps");
-            this.Run(12, "lsass.exe", null, null);
 
-            Assert.Equal((@"C:\bin\mongod.exe", @"--config D:\apps\conf.yaml"), (this.Of(10).File, this.Of(10).Arguments));
-            Assert.Equal(@"C:\bin\python.exe", this.Of(11).File);
-            Assert.Equal(@"C:\bin\lsass.exe", this.Of(12).File);
+            Assert.Equal((@"C:\bin\mongod.exe", @"--config D:\apps\conf.yaml", @"D:\data"), (this.Of(10).File, this.Of(10).Arguments, this.Of(10).Directory));
+            Assert.Equal((@"C:\bin\python.exe", @"D:\apps"), (this.Of(11).File, this.Of(11).Directory));
+        }
+
+        /// <summary>
+        /// Reading another process's memory is what a password thief does: none of Windows' own is
+        /// asked, nor one whose executable cannot be told. An interpreter among them is.
+        /// </summary>
+        [Fact]
+        public void WindowsOwnProgramsAreNotAskedForTheirDirectory()
+        {
+            this.Run(12, "lsass.exe", null, null);
+            this.Run(13, "svchost.exe", "svchost.exe -k netsvcs", @"C:\Windows\system32");
+            this.Run(14, "guarded.exe", "guarded.exe", @"D:\apps");
+            this.images[12] = @"C:\Windows\System32\lsass.exe";
+            this.images[13] = @"c:\windows\system32\svchost.exe";
+            this.images[14] = null;
+
+            Assert.All(new[] { 12, 13, 14 }, processId => Assert.Equal(string.Empty, this.Of(processId).Directory));
             Assert.Empty(this.askedForDirectory);
+
+            this.Run(15, "powershell.exe", "powershell", @"D:\apps");
+            this.images[15] = @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+            this.Run(16, "agent.exe", "agent.exe", @"D:\agent");
+            this.images[16] = @"C:\WindowsApps\agent.exe";
+
+            Assert.Equal(@"D:\apps", this.Of(15).Directory);
+            Assert.Equal(@"D:\agent", this.Of(16).Directory);
         }
 
         /// <summary>multiprocessing starts its workers with a line of code, and they do their parent's work.</summary>
